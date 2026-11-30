@@ -10,9 +10,20 @@ FetchContent_MakeAvailable(Catch2)
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
 add_executable(runclock_tests
-    test_conversion.cpp)
+    test_conversion.cpp
+    test_run_clock.cpp)
 target_link_libraries(runclock_tests PRIVATE
     runclock::runclock runclock_warnings Catch2::Catch2WithMain)
 
 include(Catch)
 catch_discover_tests(runclock_tests)
+
+# portable core must compile with the restrictions used by a standard
+# MCU firmware build. if core picks up a desktop-only dependency, the
+# target breaks
+add_library(runclock_mcu_profile_check OBJECT mcu_profile_check.cpp)
+target_link_libraries(runclock_mcu_profile_check PRIVATE
+                      runclock::runclock runclock_warnings)
+if(NOT MSVC)
+    target_compile_options(runclock_mcu_profile_check PRIVATE -fno-exceptions -fno-rtti)
+endif()

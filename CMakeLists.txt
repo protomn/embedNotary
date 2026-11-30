@@ -4,6 +4,7 @@ project(run_clock VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(RUNCLOCK_BUILD_TESTS "Build native tests" ${PROJECT_IS_TOP_LEVEL})
+option(RUNCLOCK_BUILD_TOOLS "Build native diagnostics tool" ${PROJECT_IS_TOP_LEVEL})
 
 # Header only core: consumers (desktop app, nanobind module, MCU Firmware)
 add_library(runclock INTERFACE)
@@ -25,4 +26,8 @@ endif()
 if(RUNCLOCK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests/cpp)
+endif()
+
+if(RUNCLOCK_BUILD_TOOLS)
+    add_subdirectory(tools)
 endif()
