@@ -9,11 +9,15 @@ FetchContent_Declare(Catch2
 FetchContent_MakeAvailable(Catch2)
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
+find_package(Threads REQUIRED)
+
 add_executable(runclock_tests
     test_conversion.cpp
-    test_run_clock.cpp)
+    test_run_clock.cpp
+    test_label.cpp
+    test_recorder.cpp)
 target_link_libraries(runclock_tests PRIVATE
-    runclock::runclock runclock_warnings Catch2::Catch2WithMain)
+    runclock::runclock runclock_warnings Catch2::Catch2WithMain Threads::Threads)   # Threads::Threads is needed by Linux
 
 include(Catch)
 catch_discover_tests(runclock_tests)
