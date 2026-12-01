@@ -1,0 +1,26 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "runclock"
+version = "0.1.0"
+description = "Monotonic run clock and event recorder for bench timing tests"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.25"
+build-dir = "build-python/{wheel_tag}"
+wheel.packages = ["python/runclock"]
+
+[tool.scikit-build.cmake.define]
+RUNCLOCK_BUILD_PYTHON = "ON"
+RUNCLOCK_BUILD_TESTS = "OFF"
+RUNCLOCK_BUILD_TOOLS = "OFF"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]

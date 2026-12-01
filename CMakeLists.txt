@@ -5,6 +5,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(RUNCLOCK_BUILD_TESTS "Build native tests" ${PROJECT_IS_TOP_LEVEL})
 option(RUNCLOCK_BUILD_TOOLS "Build native diagnostics tool" ${PROJECT_IS_TOP_LEVEL})
+option(RUNCLOCK_BUILD_PYTHON "Build nanobind extension runclock._core" OFF)
+option(RUNCLOCK_WARNINGS_AS_ERRORS "Treat warnings as errors" ${PROJECT_IS_TOP_LEVEL})
 
 # Header only core: consumers (desktop app, nanobind module, MCU Firmware)
 add_library(runclock INTERFACE)
@@ -23,6 +25,10 @@ else()
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow)
 endif()
 
+if(RUNCLOCK_WARNINGS_AS_ERRORS)
+    target_compile_options(runclock_warnings INTERFACE $<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>)
+endif()
+
 if(RUNCLOCK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests/cpp)
@@ -30,4 +36,14 @@ endif()
 
 if(RUNCLOCK_BUILD_TOOLS)
     add_subdirectory(tools)
+endif()
+
+if(RUNCLOCK_BUILD_PYTHON)
+    find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.Module)
+    find_package(nanobind CONFIG REQUIRED)
+
+    nanobind_add_module(_core NB_STATIC src/bindings/core.cpp)
+    target_link_libraries(_core PRIVATE runclock::runclock runclock_warnings)
+
+    install(TARGETS _core LIBRARY DESTINATION runclock)
 endif()
