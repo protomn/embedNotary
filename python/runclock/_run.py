@@ -1,0 +1,131 @@
+"""
+python facing run
+IDs, lifecycle, and export around a native run
+"""
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+from types import TracebackType
+from typing import Any
+
+from runclock import _core
+from runclock._record import EventRow, Evidence, is_identifier, write_record
+
+class Run:
+    """
+    One recording session on one clock.
+
+    Use as a context manager. Leaving the block closes the native run.
+    """
+    def __init__(self, native: Any, *, run_id: str | None = None,
+                clock_id: str | None = None) -> None:
+        self._native = native
+        self._run_id = _checked_id(run_id, "run_id") if run_id else f"run-{uuid.uuid4()}"
+        self._clock_id = _checked_id(clock_id, "clock_id") if clock_id else f"clock-{uuid.uuid4()}"
+
+        # all timing uses the monotonic clock
+        self._started_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    @classmethod
+    def create(cls, capacity: int = 128, *, run_id: str | None = None,
+               clock_id: str | None = None) -> Run:
+        """
+        Start a run on the desktop clock.
+        """
+        return cls(_core.Run(capacity), run_id=run_id, clock_id=clock_id)
+
+    @property
+    def run_id(self) -> str:
+        return self._run_id
+
+    @property
+    def clock_id(self) -> str:
+        return self._clock_id
+
+    @property
+    def started_utc(self) -> str:
+        return self._started_utc
+
+    @property
+    def backend(self) -> str:
+        return self._native.backend
+
+    @property
+    def period(self) -> tuple[int, int]:
+        return self._native.period
+
+    @property
+    def capacity(self) -> int:
+        return self._native.capacity
+
+    @property
+    def finished(self) -> bool:
+        return self._native.finished
+
+    @property
+    def closed(self) -> bool:
+        return self._native.closed
+
+    def now_ns(self) -> int:
+        return self._native.now_ns()
+
+    def mark(self, source: str, event: str) -> int:
+        return self._native.mark(source, event)
+
+    def finish(self) -> None:
+        self._native.finish()
+
+    def snapshot(self) -> tuple[list[EventRow], int]:
+        events, dropped = self._native.snapshot()
+        return [EventRow(*e) for e in events], dropped
+
+    def export(
+            self,
+            directory: str | os.PathLike[str],
+            *,
+            scenario_complete: bool,
+            evidence: Evidence,
+            context: Mapping[str, Any] | None = None,
+    ) -> Path:
+        """
+        writes events.csv and run.json into a new directory
+        """
+        events, dropped = self.snapshot()
+        return write_record(
+            directory,
+            run_id=self._run_id,
+            clock_id=self._clock_id,
+            clock_backend=self.backend,
+            tick_period=self.period,
+            events=events,
+            dropped=dropped,
+            scenario_complete=scenario_complete,
+            evidence=evidence,
+            started_utc=self._started_utc,
+            context=context
+        )
+
+    def close(self) -> None:
+        self._native.close()
+
+    def __enter__(self) -> Run:
+        return self
+
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc: BaseException | None, tb: TracebackType | None) -> None:
+        self.close()
+
+    def __repr__(self) -> str:
+        state = "closed" if self.closed else ("finished" if self.finished else "open")
+        return f"<runclock.Run {self.run_id} {state}>"
+
+def _checked_id(value: str, name: str) -> str:
+    if not is_identifier(value):
+        raise ValueError(f"{name} must be 1-63 characters from [A-Za-z0-9_.-], "
+                         f"starting with a letter or a digit")
+
+    return value
