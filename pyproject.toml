@@ -1,12 +1,17 @@
 [build-system]
-requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
+requires = ["scikit-build-core>=0.11", "nanobind>=2.9"]
 build-backend = "scikit_build_core.build"
 
 [project]
 name = "runclock"
 version = "0.1.0"
 description = "Monotonic run clock and event recorder for bench timing tests"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
@@ -16,11 +21,34 @@ minimum-version = "build-system.requires"
 cmake.version = ">=3.25"
 build-dir = "build-python/{wheel_tag}"
 wheel.packages = ["python/runclock"]
+wheel.py-api = "cp312"
 
 [tool.scikit-build.cmake.define]
 RUNCLOCK_BUILD_PYTHON = "ON"
 RUNCLOCK_BUILD_TESTS = "OFF"
 RUNCLOCK_BUILD_TOOLS = "OFF"
 
+RUNCLOCK_WARNING_AS_ERROR = "OFF"
+
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+
+[tool.cibuildwheel]
+# cp312 build abi3 wheel, cp314t builds separate free threaded wheel
+build = ["cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*"]
+build-frontend = "build[uv]"
+build-verbosity = 1
+test-requires = ["pytest>=8"]
+test-source = ["tests/python"]
+test-command = "python -m pytest -q -p no:cacheprovider tests/python"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "10.15"}
+
+[[tool.cibuildwheel.overrides]]
+select = "*-macosx_arm64"
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
+
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_armv7l"
+manylinux-armv7l-image = "manylinux_2_35"

@@ -39,10 +39,12 @@ if(RUNCLOCK_BUILD_TOOLS)
 endif()
 
 if(RUNCLOCK_BUILD_PYTHON)
-    find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.Module)
+    find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
     find_package(nanobind CONFIG REQUIRED)
 
-    nanobind_add_module(_core NB_STATIC src/bindings/core.cpp)
+    # abi3 wheel for CPython 3.12+
+    # no-GIL build when compiled against 3.14t
+    nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC src/bindings/core.cpp)
     target_link_libraries(_core PRIVATE runclock::runclock runclock_warnings)
 
     install(TARGETS _core LIBRARY DESTINATION runclock)

@@ -9,7 +9,9 @@
 #include <cstddef>
 #include <expected>
 #include <memory>
+#include <mutex>
 #include <new>
+#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -74,67 +76,105 @@ namespace
     using SnapshotRows = std::tuple<std::vector<EventRow>, uint64_t>;
 
     /// own one native run on behalf of a python object
-    /// close() destroys the native run early
+    /// close() may race with any other call. on free-threaded python 3.14t
+    /// gil is absent so there's no serialisation. lifetime_ is shared by
+    /// every call so they can run in parallel. close() takes exclusively
+    /// later calls raise InvalidStateError
     template <TimeSource Source>
     class OwnedRun
     {
         public:
-            int64_t now_ns() const { return unwrap(live().recorder().now_ns(), "now_ns"); }
-            int64_t mark(std::string_view source, std::string_view event)
+            int64_t now_ns() const
             {
-                auto stamp = live().recorder().mark(source, event);
-                if (!stamp && stamp.error() == Status::invalid_argument)
-                {
-                    throw std::invalid_argument("mark: labels must be 1-63 ASCII characters from [A-Za-z0-9_.-], "
-                                                "starting with a letter or a digit");
-                }
-
-                return unwrap(std::move(stamp), "mark");
+                return with_run([](auto& run) { return unwrap(run.recorder().now_ns(), "now_ns"); });
             }
 
-            void finish() { live().recorder().finish(); }
-            bool finished() const { return live().recorder().is_finished(); }
+            int64_t mark(std::string_view source, std::string_view event)
+            {
+                return with_run([&](auto& run)
+                {
+                auto stamp = run.recorder().mark(source, event);
+                    if (!stamp && stamp.error() == Status::invalid_argument)
+                        throw std::invalid_argument("mark: labels must be 1-63 ASCII characters from [A-Za-z0-9_.-], "
+                                                    "starting with a letter or a digit.");
+            
+                    return unwrap(std::move(stamp), "mark");
+                });
+            }
 
-            /// copy results for valid python result after close() is called
+            void finish()
+            {
+                with_run([](auto& run) { run.recorder().finish(); });
+            }
+
+            bool finished() const
+            {
+                return with_run([](auto& run) { return run.recorder().is_finished(); });
+            }
+
             SnapshotRows snapshot() const
             {
-                const auto snap = unwrap(live().recorder().snapshot(), "snapshot");
-                std::vector<EventRow> rows;
-                rows.reserve(snap.events.size());
-
-                for (const auto &e : snap.events)
+                return with_run([](auto& run)
                 {
-                    rows.emplace_back(e.t_ns, e.seq, std::string{e.source.view()}, std::string{e.event.view()});
-                }
+                    const auto snap = unwrap(run.recorder().snapshot(), "unwrap");
+                    std::vector<EventRow> rows;
+                    rows.reserve(snap.events.size());
+                    for (const auto& e : snap.events)
+                    {
+                        rows.emplace_back(e.t_ns, e.seq, std::string{e.source.view()}, std::string{e.event.view()});
+                    }
 
-                return {std::move(rows), snap.dropped};
+                    return SnapshotRows{std::move(rows), snap.dropped};
+                });
             }
 
             std::tuple<int64_t, int64_t> period() const
             {
-                const TickPeriod p = live().recorder().period();
-                return {p.num, p.den};
+                return with_run([](auto& run)
+                {
+                    const TickPeriod p = run.recorder().period();
+                    return std::tuple<int64_t, int64_t>{p.num, p.den};
+                });
             }
 
-            size_t capacity() const { return live().recorder().capacity(); }
-            static std::string_view backend() noexcept { return Source::backend_name; }
+            size_t capacity() const
+            {
+                return with_run([](auto& run) { return run.recorder().capacity(); });
+            }
 
-            void close() noexcept { run_.reset(); }
-            bool closed() const noexcept { return run_ == nullptr; }
+            static std::string_view backend() noexcept
+            {
+                return Source::backend_name;
+            }
+
+            void close()
+            {
+                const std::unique_lock guard{lifetime_};
+                run_.reset();
+            }
+
+            bool closed() const
+            {
+                const std::shared_lock guard{lifetime_};
+                return run_ == nullptr;
+            }
 
         protected:
             OwnedRun(Source source, uint32_t capacity)
                 : run_(unwrap(BasicRun<Source>::create(std::move(source), capacity), "create run")) {}
 
         private:
-            BasicRun<Source>& live() const
+            template <class F>
+            decltype(auto) with_run(F&& f) const
             {
+                const std::shared_lock guard{lifetime_};
                 if (!run_)
                     throw InvalidStateError("run is closed");
 
-                return *run_;
+                return std::forward<F>(f)(*run_);
             }
-
+            
+            mutable std::shared_mutex lifetime_;
             std::unique_ptr<BasicRun<Source>> run_;
     };
 

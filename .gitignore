@@ -16,3 +16,7 @@ build-python/
 .serena/
 
 runs/
+
+dist/
+wheelhouse/
+.venv*/
