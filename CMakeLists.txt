@@ -54,7 +54,7 @@ if(RUNCLOCK_COVERAGE)
     if(MSVC)
         message(FATAL_ERROR "RUNCLOCK_COVERAGE is not supported with MSVC")
     endif()
-    add_compile_options(--coverage -O0)
+    add_compile_options(--coverage -fprofile-update=atomic -O0)
     add_link_options(--coverage)
 endif()
 

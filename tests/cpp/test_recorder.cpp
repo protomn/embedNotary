@@ -226,6 +226,7 @@ TEST_CASE("finish racing with producers: results stay consistent") {
 
     std::atomic<bool> started{false};
     std::atomic<int> accepted_calls{0};
+    std::atomic<int> full_calls{0};
     std::atomic<bool> unexpected_error{false};  // Catch2 assertions are not thread-safe
     {
         std::thread producer([&] {
@@ -234,6 +235,10 @@ TEST_CASE("finish racing with producers: results stay consistent") {
                 started = true;
                 if (r) {
                     ++accepted_calls;
+                } else if (r.error() == Status::buffer_full) {
+                    /// producer can fill the buffer before finish() wins the lock
+                    /// keep going until the run closes
+                    ++full_calls;
                 } else {
                     unexpected_error = r.error() != Status::invalid_state;
                     break;  // run closed; stop producing
@@ -250,5 +255,5 @@ TEST_CASE("finish racing with producers: results stay consistent") {
     CHECK_FALSE(unexpected_error.load());
     const auto snap = recorder.snapshot().value();
     CHECK(snap.events.size() == static_cast<std::size_t>(accepted_calls.load()));
-    CHECK(snap.dropped == 0);
+    CHECK(snap.dropped == static_cast<uint64_t>(full_calls.load()));
 }
