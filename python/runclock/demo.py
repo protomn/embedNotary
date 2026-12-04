@@ -1,6 +1,7 @@
 """
 fake llm generated test case, take this with a grain of salt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,8 +36,9 @@ def run_demo(out_dir: Path) -> tuple[int, int]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("out_dir", nargs="?", type=Path,
-                        help="new directory for the record (default: a temp dir)")
+    parser.add_argument(
+        "out_dir", nargs="?", type=Path, help="new directory for the record (default: a temp dir)"
+    )
     args = parser.parse_args(argv)
     out_dir = args.out_dir or Path(tempfile.mkdtemp(prefix="runclock-demo-")) / "demo-001"
 

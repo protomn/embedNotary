@@ -13,14 +13,19 @@ from runclock import _core
 from runclock._record import Evidence
 from runclock._run import Run
 
+
 class FakeRun(Run):
     """
     a Run whose clock moves only when the caller moves it
     """
-    def __init__(self, native: _core.testing.FakeRun,
-                 *,
-                 run_id: str | None = None,
-                 clock_id: str | None = None) -> None:
+
+    def __init__(
+        self,
+        native: _core.testing.FakeRun,
+        *,
+        run_id: str | None = None,
+        clock_id: str | None = None,
+    ) -> None:
         super().__init__(native, run_id=run_id, clock_id=clock_id)
         self._fake = native
 
@@ -59,5 +64,6 @@ class FakeRun(Run):
         # synthetic timestamps are not filed as real measurements
         if evidence != "simulated":
             raise ValueError("a fake-clock run can only be exported as 'simulated' evidence")
-        return super().export(directory, scenario_complete=scenario_complete,
-                              evidence=evidence, context=context)
+        return super().export(
+            directory, scenario_complete=scenario_complete, evidence=evidence, context=context
+        )

@@ -1,16 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
-#include <limits>
 #include <expected>
+#include <limits>
 #include <string_view>
 
 #include "runclock/backends/fake.hpp"
 #include "runclock/backends/steady.hpp"
-#include "runclock/run_clock.hpp"
-#include "runclock/time_source.hpp"
 #include "runclock/conversion.hpp"
+#include "runclock/run_clock.hpp"
 #include "runclock/status.hpp"
+#include "runclock/time_source.hpp"
 
 using runclock::FakeSource;
 using runclock::FakeTimeline;
@@ -20,37 +20,32 @@ using runclock::SteadySource;
 using runclock::TickPeriod;
 using runclock::TimeSource;
 
-namespace
-{
-    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
-    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
-    constexpr TickPeriod kNanosecond{1, 1'000'000'000};
+namespace {
+constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+constexpr TickPeriod kNanosecond{1, 1'000'000'000};
 
-    template <class T>
-    Status error_of(const std::expected<T, Status>& result)
-    {
-        REQUIRE_FALSE(result.has_value());
-        return result.error();
-    }
+template <class T>
+Status error_of(const std::expected<T, Status>& result) {
+    REQUIRE_FALSE(result.has_value());
+    return result.error();
+}
 
-    RunClock<FakeSource> fake_clock(const FakeTimeline& timeline)
-    {
-        auto clock = RunClock<FakeSource>::create(FakeSource{timeline});
-        REQUIRE(clock.has_value());
-        return *clock;
-    }
-} // namespace
+RunClock<FakeSource> fake_clock(const FakeTimeline& timeline) {
+    auto clock = RunClock<FakeSource>::create(FakeSource{timeline});
+    REQUIRE(clock.has_value());
+    return *clock;
+}
+}  // namespace
 
-namespace concept_checks
-{
-    /// if a source's read throws, it is rejected at compile time
-    struct ThrowingSource
-    {
-        static constexpr std::string_view backend_name = "throwing";
-        int64_t now_ticks() const { return 0; }
-        TickPeriod period() const noexcept { return {1, 1'000'000'000}; }
-    };
-}   // namespace concept_checks
+namespace concept_checks {
+/// if a source's read throws, it is rejected at compile time
+struct ThrowingSource {
+    static constexpr std::string_view backend_name = "throwing";
+    int64_t now_ticks() const { return 0; }
+    TickPeriod period() const noexcept { return {1, 1'000'000'000}; }
+};
+}  // namespace concept_checks
 
 static_assert(TimeSource<SteadySource>);
 static_assert(TimeSource<FakeSource>);
@@ -105,8 +100,7 @@ TEST_CASE("elapsed ticks that overflow int64 are out of range") {
 
 TEST_CASE("an invalid backend period fails creation") {
     FakeTimeline timeline{{0, 1}, 0};
-    CHECK(error_of(RunClock<FakeSource>::create(FakeSource{timeline})) ==
-          Status::invalid_argument);
+    CHECK(error_of(RunClock<FakeSource>::create(FakeSource{timeline})) == Status::invalid_argument);
 }
 
 TEST_CASE("independent clocks have independent origins") {

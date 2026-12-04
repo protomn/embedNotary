@@ -43,6 +43,7 @@ def test_parallel_marks_are_all_recorded_once():
     assert [e[1] for e in events] == list(range(1, threads * marks + 1))
     assert len({(e[2], e[3]) for e in events}) == threads * marks
 
+
 def close_while_marking(producers):
     run = _core.Run(10_000)
     start = threading.Barrier(producers + 1)
@@ -68,6 +69,7 @@ def close_while_marking(producers):
         w.join()
 
     return run
+
 
 def test_close_racing_with_producers_is_safe():
     for _ in range(20):

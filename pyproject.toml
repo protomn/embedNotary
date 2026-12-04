@@ -39,7 +39,7 @@ build = ["cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*"]
 build-frontend = "build[uv]"
 build-verbosity = 1
 test-requires = ["pytest>=8"]
-test-source = ["tests/python"]
+test-sources = ["tests/python"]
 test-command = "python -m pytest -q -p no:cacheprovider tests/python"
 
 [tool.cibuildwheel.macos]
@@ -57,7 +57,7 @@ manylinux-armv7l-image = "manylinux_2_35"
 line-length = 100
 target-version = "py312"
 src = ["python", "tests/python"]
-extern-exclude = ["python/runclock/_core"]
+extend-exclude = ["python/runclock/_core"]
 
 [tool.ruff.lint]
 select = [
@@ -73,7 +73,7 @@ select = [
     "RUF",
 ]
 
-[tool.ruff.lint.per-file-ignore]
+[tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PT011", "PT018", "SIM117"]
 
 [tool.ruff.lint.isort]

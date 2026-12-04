@@ -1,30 +1,30 @@
 """
 testing runclock.Run, export, and reader
 """
+
 import csv
 import json
+
 import pytest
 
-from runclock import (
-    BufferFullError,
-    InvalidRecordError,
-    InvalidStateError,
-    Run,
-    load_run
-)
-
+from runclock import BufferFullError, InvalidRecordError, InvalidStateError, Run, load_run
 from runclock.testing import FakeRun
 
 MS = 1_000_000
 
+
 def make_finished_fake(capacity=8, **ids):
     run = FakeRun.create(capacity, **ids)
-    for t_ms, event in [(100, "remote_link_lost"), (140, "traction_inhibited"),
-                        (345, "brake_applied")]:
+    for t_ms, event in [
+        (100, "remote_link_lost"),
+        (140, "traction_inhibited"),
+        (345, "brake_applied"),
+    ]:
         run.set_ticks(t_ms * MS)
         run.mark("bench_sim", event)
     run.finish()
     return run
+
 
 def test_ids_are_generated_unique_and_valid():
     a, b = Run.create(4), Run.create(4)
@@ -58,12 +58,12 @@ def test_steady_run_round_trip(tmp_path):
     with Run.create(4) as run:
         stamp = run.mark("bench_sim", "remote_link_lost")
         run.finish()
-        out = run.export(tmp_path / "steady", scenario_complete=True,
-                         evidence="software_observed")
+        out = run.export(tmp_path / "steady", scenario_complete=True, evidence="software_observed")
     record = load_run(out)
     assert record.clock_backend == "std::chrono::steady_clock"
     assert record.events[0].t_ns == stamp
     assert record.evidence == "software_observed"
+
 
 def test_export_matches_the_design_doc_example(tmp_path):
     with make_finished_fake(run_id="demo-001", clock_id="demo-clock-001") as run:
@@ -127,7 +127,7 @@ def test_unknown_evidence_kind_is_rejected(tmp_path):
         run.finish()
         with pytest.raises(ValueError):
             run.export(tmp_path / "x", scenario_complete=True, evidence="vibes")
-    assert not (tmp_path / "x").exists()  
+    assert not (tmp_path / "x").exists()
 
 
 def test_large_timestamp_round_trips_exactly(tmp_path):
@@ -183,6 +183,7 @@ def test_spreadsheet_mangled_timestamp_is_rejected(record_dir):
     rewrite_csv(record_dir, lambda rows: rows[1].__setitem__(2, "1.0E+08"))
     with pytest.raises(InvalidRecordError, match="not an integer"):
         load_run(record_dir)
+
 
 def test_unknown_schema_version_is_rejected(record_dir):
     path = record_dir / "run.json"

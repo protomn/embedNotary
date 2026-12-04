@@ -97,8 +97,11 @@ def test_snapshot_survives_close():
 
 def test_fake_demo_timeline_is_exact():
     run = FakeRun(8)
-    for t_ms, event in [(100, "remote_link_lost"), (140, "traction_inhibited"),
-                        (345, "brake_applied")]:
+    for t_ms, event in [
+        (100, "remote_link_lost"),
+        (140, "traction_inhibited"),
+        (345, "brake_applied"),
+    ]:
         run.set_ticks(t_ms * MS)
         assert run.mark("bench_sim", event) == t_ms * MS
     run.finish()

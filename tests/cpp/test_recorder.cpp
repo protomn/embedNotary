@@ -21,26 +21,23 @@ using runclock::Recorder;
 using runclock::RunClock;
 using runclock::Status;
 
-namespace
-{
-    using FakeRecorder = Recorder<FakeSource, std::mutex>;
+namespace {
+using FakeRecorder = Recorder<FakeSource, std::mutex>;
 
-    constexpr int64_t kMs = 1'000'000;
+constexpr int64_t kMs = 1'000'000;
 
-    RunClock<FakeSource> fake_clock(const FakeTimeline& timeline)
-    {
-        auto clock = RunClock<FakeSource>::create(FakeSource{timeline});
-        REQUIRE(clock.has_value());
-        return *clock;
-    }
+RunClock<FakeSource> fake_clock(const FakeTimeline& timeline) {
+    auto clock = RunClock<FakeSource>::create(FakeSource{timeline});
+    REQUIRE(clock.has_value());
+    return *clock;
+}
 
-    template <class T>
-    Status error_of(const std::expected<T, Status>& result)
-    {
-        REQUIRE_FALSE(result.has_value());
-        return result.error();
-    }
-} // namespace
+template <class T>
+Status error_of(const std::expected<T, Status>& result) {
+    REQUIRE_FALSE(result.has_value());
+    return result.error();
+}
+}  // namespace
 
 TEST_CASE("marks get sequence numbers from 1 and the clock's timestamps") {
     FakeTimeline timeline;

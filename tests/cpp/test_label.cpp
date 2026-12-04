@@ -34,8 +34,8 @@ TEST_CASE("label length limit is 63 characters") {
 TEST_CASE("invalid labels are rejected") {
     using namespace std::string_view_literals;
     for (const std::string_view text :
-         {""sv, "_lead"sv, "-lead"sv, ".lead"sv, "has space"sv, "comma,sep"sv,
-          "quote\""sv, "tab\t"sv, "nul\0inside"sv, "caf\xc3\xa9"sv}) {
+         {""sv, "_lead"sv, "-lead"sv, ".lead"sv, "has space"sv, "comma,sep"sv, "quote\""sv,
+          "tab\t"sv, "nul\0inside"sv, "caf\xc3\xa9"sv}) {
         INFO(text);
         const auto label = Label::make(text);
         REQUIRE_FALSE(label.has_value());

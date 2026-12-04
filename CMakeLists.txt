@@ -11,9 +11,10 @@ option(RUNCLOCK_WARNINGS_AS_ERRORS "Treat warnings as errors" ${PROJECT_IS_TOP_L
 # Header only core: consumers (desktop app, nanobind module, MCU Firmware)
 add_library(runclock INTERFACE)
 add_library(runclock::runclock ALIAS runclock)
-target_include_directories(runclock INTERFACE
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+target_include_directories(
+    runclock
+    INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>
+)
 target_compile_features(runclock INTERFACE cxx_std_23)
 
 # warnings for build targets only, never propagated to consumer
@@ -21,8 +22,10 @@ add_library(runclock_warnings INTERFACE)
 if(MSVC)
     target_compile_options(runclock_warnings INTERFACE /W4 /permissive-)
 else()
-    target_compile_options(runclock_warnings INTERFACE
-        -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow)
+    target_compile_options(
+        runclock_warnings
+        INTERFACE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
+    )
 endif()
 
 if(RUNCLOCK_WARNINGS_AS_ERRORS)
@@ -39,7 +42,12 @@ if(RUNCLOCK_BUILD_TOOLS)
 endif()
 
 if(RUNCLOCK_BUILD_PYTHON)
-    find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
+    find_package(
+        Python
+        3.12
+        REQUIRED
+        COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT}
+    )
     find_package(nanobind CONFIG REQUIRED)
 
     # abi3 wheel for CPython 3.12+

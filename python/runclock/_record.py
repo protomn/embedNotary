@@ -1,8 +1,8 @@
-from __future__ import annotations
-
 """
 record of the run, events.csv + run.json
 """
+
+from __future__ import annotations
 
 import csv
 import json
@@ -24,10 +24,12 @@ EVIDENCE_KINDS: frozenset[str] = frozenset(get_args(Evidence))
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
 _INTEGER = re.compile(r"-?[0-9]+")
 
+
 class InvalidRecordError(ValueError):
     """
     record is either missing, corrupt or inconsistent
     """
+
 
 class EventRow(NamedTuple):
     t_ns: int
@@ -35,11 +37,13 @@ class EventRow(NamedTuple):
     source: str
     event: str
 
+
 @dataclass(frozen=True)
 class RunRecord:
     """
     valid run record that can be loaded from disk
     """
+
     directory: Path
     run_id: str
     clock_id: str
@@ -53,22 +57,24 @@ class RunRecord:
     started_utc: str | None = None
     context: Mapping[str, Any] = field(default_factory=dict)
 
+
 def is_identifier(text: str) -> bool:
     return _IDENTIFIER.fullmatch(text) is not None
 
+
 def write_record(
-        directory: str | os.PathLike[str],
-        *,
-        run_id: str,
-        clock_id: str,
-        clock_backend: str,
-        tick_period: tuple[int, int],
-        events: Iterable[EventRow],
-        dropped: int,
-        scenario_complete: bool,
-        evidence: str,
-        started_utc: str | None,
-        context: Mapping[str, Any] | None
+    directory: str | os.PathLike[str],
+    *,
+    run_id: str,
+    clock_id: str,
+    clock_backend: str,
+    tick_period: tuple[int, int],
+    events: Iterable[EventRow],
+    dropped: int,
+    scenario_complete: bool,
+    evidence: str,
+    started_utc: str | None,
+    context: Mapping[str, Any] | None,
 ) -> Path:
     """
     write a record into a new directory
@@ -97,14 +103,13 @@ def write_record(
     out.mkdir(parents=True, exist_ok=False)
 
     with open(out / EVENTS_FILE, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f, lineterminator='\n')
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(CSV_COLUMNS)
         for row in rows:
             writer.writerow([run_id, clock_id, row.t_ns, row.seq, row.source, row.event])
 
         f.flush()
         os.fsync(f.fileno())
-
 
     # run.json is written only after the csv is written to disk (atomic)
     temporary = out / (METADATA_FILE + ".tmp")
@@ -116,6 +121,7 @@ def write_record(
     os.replace(temporary, out / METADATA_FILE)
 
     return out
+
 
 def load_run(directory: str | os.PathLike[str]) -> RunRecord:
     """
@@ -156,7 +162,9 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
 
     events = tuple(_read_events(events_path, run_id, clock_id))
     if len(events) != accepted:
-        raise InvalidRecordError(f"{events_path}: {len(events)} rows but run.json says {accepted} accepted.")
+        raise InvalidRecordError(
+            f"{events_path}: {len(events)} rows but run.json says {accepted} accepted."
+        )
 
     started = meta.get("started_utc")
     context = meta.get("context") or {}
@@ -172,8 +180,9 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
         evidence=evidence,
         events=events,
         started_utc=started if isinstance(started, str) else None,
-        context=context if isinstance(context, dict) else {}
+        context=context if isinstance(context, dict) else {},
     )
+
 
 def _read_events(path: Path, run_id: str, clock_id: str) -> Iterable[EventRow]:
     with open(path, newline="", encoding="utf-8") as f:
@@ -202,10 +211,12 @@ def _read_events(path: Path, run_id: str, clock_id: str) -> Iterable[EventRow]:
 
             yield EventRow(t_ns, seq, source, event)
 
+
 def _parse_int(text: str, path: Path, line: int, column: str) -> int:
     if _INTEGER.fullmatch(text) is None:
         raise InvalidRecordError(f"{path}:{line}: {column} is not an integer: {text!r}")
     return int(text)
+
 
 def _require(mapping: Mapping[str, Any], key: str, kind: type) -> Any:
     value = mapping.get(key)

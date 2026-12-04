@@ -2,6 +2,7 @@
 python facing run
 IDs, lifecycle, and export around a native run
 """
+
 from __future__ import annotations
 
 import os
@@ -15,14 +16,21 @@ from typing import Any, Self
 from runclock import _core
 from runclock._record import EventRow, Evidence, is_identifier, write_record
 
+
 class Run:
     """
     One recording session on one clock.
 
     Use as a context manager. Leaving the block closes the native run.
     """
-    def __init__(self, native: _core.Run | _core.testing.FakeRun, *, run_id: str | None = None,
-                clock_id: str | None = None) -> None:
+
+    def __init__(
+        self,
+        native: _core.Run | _core.testing.FakeRun,
+        *,
+        run_id: str | None = None,
+        clock_id: str | None = None,
+    ) -> None:
         self._native = native
         self._run_id = _checked_id(run_id, "run_id") if run_id else f"run-{uuid.uuid4()}"
         self._clock_id = _checked_id(clock_id, "clock_id") if clock_id else f"clock-{uuid.uuid4()}"
@@ -31,8 +39,9 @@ class Run:
         self._started_utc = datetime.now(UTC).isoformat(timespec="seconds")
 
     @classmethod
-    def create(cls, capacity: int = 128, *, run_id: str | None = None,
-               clock_id: str | None = None) -> Run:
+    def create(
+        cls, capacity: int = 128, *, run_id: str | None = None, clock_id: str | None = None
+    ) -> Run:
         """
         Start a run on the desktop clock.
         """
@@ -84,12 +93,12 @@ class Run:
         return [EventRow(*e) for e in events], dropped
 
     def export(
-            self,
-            directory: str | os.PathLike[str],
-            *,
-            scenario_complete: bool,
-            evidence: Evidence,
-            context: Mapping[str, Any] | None = None,
+        self,
+        directory: str | os.PathLike[str],
+        *,
+        scenario_complete: bool,
+        evidence: Evidence,
+        context: Mapping[str, Any] | None = None,
     ) -> Path:
         """
         writes events.csv and run.json into a new directory
@@ -106,7 +115,7 @@ class Run:
             scenario_complete=scenario_complete,
             evidence=evidence,
             started_utc=self._started_utc,
-            context=context
+            context=context,
         )
 
     def close(self) -> None:
@@ -115,17 +124,23 @@ class Run:
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None,
-                 exc: BaseException | None, tb: TracebackType | None) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     def __repr__(self) -> str:
         state = "closed" if self.closed else ("finished" if self.finished else "open")
         return f"<runclock.Run {self.run_id} {state}>"
 
+
 def _checked_id(value: str, name: str) -> str:
     if not is_identifier(value):
-        raise ValueError(f"{name} must be 1-63 characters from [A-Za-z0-9_.-], "
-                         f"starting with a letter or a digit")
+        raise ValueError(
+            f"{name} must be 1-63 characters from [A-Za-z0-9_.-], starting with a letter or a digit"
+        )
 
     return value

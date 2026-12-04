@@ -10,16 +10,14 @@
 
 // an exception that escapes here must end the tool.
 // NOLINTNEXTLINE(bugprone-exception-escape)
-int main()
-{
+int main() {
     using runclock::RunClock;
     using runclock::SteadySource;
     using runclock::to_string;
 
     const auto clock = RunClock<SteadySource>::create();
 
-    if(!clock)
-    {
+    if (!clock) {
         std::println(stderr, "Clock creation failed: {}", to_string(clock.error()));
         return EXIT_FAILURE;
     }
@@ -30,19 +28,16 @@ int main()
     int64_t smallest_step = std::numeric_limits<int64_t>::max();
     int equal_reads{};
 
-    for (int i{}; i < kReads; ++i)
-    {
+    for (int i{}; i < kReads; ++i) {
         const auto now = clock->now_ns();
-        if (!now)
-        {
+        if (!now) {
             std::println(stderr, "Read {} failed: {}", i, to_string(now.error()));
             return EXIT_FAILURE;
         }
 
         if (i == 0)
             first = *now;
-        else
-        {
+        else {
             const int64_t step = *now - previous;
             if (step == 0)
                 ++equal_reads;
@@ -54,7 +49,8 @@ int main()
     }
 
     const auto period = clock->period();
-    const double mean_read_ns = static_cast<double>(previous - first) / static_cast<double>(kReads - 1);
+    const double mean_read_ns =
+        static_cast<double>(previous - first) / static_cast<double>(kReads - 1);
 
     std::println("backend            : {}", RunClock<SteadySource>::backend_name());
     std::println("nominal period     : {}/{} s per tick", period.num, period.den);

@@ -51,8 +51,7 @@ def test_negative_interval_is_invalid(tmp_path):
 
 
 def test_incomplete_capture_is_invalid(tmp_path):
-    record = record_from(tmp_path, [(100, *LINK_LOST), (345, *BRAKE)],
-                         scenario_complete=False)
+    record = record_from(tmp_path, [(100, *LINK_LOST), (345, *BRAKE)], scenario_complete=False)
     with pytest.raises(InvalidMeasurementError, match="not a complete capture"):
         interval_ns(record, LINK_LOST, BRAKE)
 
@@ -62,11 +61,14 @@ def test_equal_timestamps_give_zero_interval(tmp_path):
     assert interval_ns(record, LINK_LOST, BRAKE) == 0
 
 
-@pytest.mark.parametrize(("ns, text"), [
-    (40 * MS, "40.000000 ms"),
-    (499_700_000, "499.700000 ms"),
-    (1, "0.000001 ms"),
-    (2**53 + 1, "9007199254.740993 ms"),
-])
+@pytest.mark.parametrize(
+    ("ns", "text"),
+    [
+        (40 * MS, "40.000000 ms"),
+        (499_700_000, "499.700000 ms"),
+        (1, "0.000001 ms"),
+        (2**53 + 1, "9007199254.740993 ms"),
+    ],
+)
 def test_format_ms_is_exact(ns, text):
     assert format_ms(ns) == text

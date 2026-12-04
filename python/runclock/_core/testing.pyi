@@ -33,7 +33,7 @@ class FakeRun:
 
     @property
     def period(self) -> tuple[int, int]:
-        """Nomimal {numerator, denominator} seconds per tick."""
+        """Nominal {numerator, denominator} seconds per tick."""
 
     @property
     def backend(self) -> str: ...

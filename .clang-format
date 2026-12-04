@@ -10,7 +10,7 @@ DerivePointerAlignment: false
 QualifierAlignment: Leave
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortCaseLabelsOnASingleLine: true
-AllowConsecutiveShortCaseStatements:
+AlignConsecutiveShortCaseStatements:
   Enabled: true
 IndentCaseLabels: true
 

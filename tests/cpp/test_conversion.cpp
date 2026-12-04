@@ -11,31 +11,27 @@ using runclock::Status;
 using runclock::TickConverter;
 using runclock::TickPeriod;
 
-namespace
-{
-    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+namespace {
+constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
 
-    /// fail the test if the result holds a value, else return its error
-    template <class T>
-    Status error_of(const std::expected<T, Status>& result)
-    {
-        REQUIRE_FALSE(result.has_value());
-        return result.error();
-    }
+/// fail the test if the result holds a value, else return its error
+template <class T>
+Status error_of(const std::expected<T, Status>& result) {
+    REQUIRE_FALSE(result.has_value());
+    return result.error();
+}
 
-    TickConverter make_or_fail(TickPeriod period)
-    {
-        auto converter = TickConverter::make(period);
-        REQUIRE(converter.has_value());
-        return *converter;
-    }
-}   // namespace
+TickConverter make_or_fail(TickPeriod period) {
+    auto converter = TickConverter::make(period);
+    REQUIRE(converter.has_value());
+    return *converter;
+}
+}  // namespace
 
 /// compile time proof that conversion works in constexpr
-static_assert(TickConverter::make({1, 1'000'000'000}) -> to_ns(5) == 5);
+static_assert(TickConverter::make({1, 1'000'000'000})->to_ns(5) == 5);
 
-TEST_CASE("nanosecond period converts one to one")
-{
+TEST_CASE("nanosecond period converts one to one") {
     const auto c = make_or_fail({1, 1'000'000'000});
     CHECK(c.to_ns(0).value() == 0);
     CHECK(c.to_ns(1).value() == 1);
@@ -43,10 +39,9 @@ TEST_CASE("nanosecond period converts one to one")
     CHECK(c.to_ns(kMax).value() == kMax);
 }
 
-TEST_CASE("24 MHz MCU timer converts exactly and rounds down")
-{
+TEST_CASE("24 MHz MCU timer converts exactly and rounds down") {
     const auto c = make_or_fail({1, 24'000'000});
-    CHECK(c.to_ns(1).value() == 41);       // 41.67 ns, floored
+    CHECK(c.to_ns(1).value() == 41);  // 41.67 ns, floored
     CHECK(c.to_ns(3).value() == 125);
     CHECK(c.to_ns(24'000'000).value() == 1'000'000'000);
     CHECK(c.to_ns(3 * (kMax / 125)).value() == kMax / 125 * 125);
