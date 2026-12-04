@@ -28,7 +28,7 @@ RUNCLOCK_BUILD_PYTHON = "ON"
 RUNCLOCK_BUILD_TESTS = "OFF"
 RUNCLOCK_BUILD_TOOLS = "OFF"
 
-RUNCLOCK_WARNINGS_AS_ERROR = "OFF"
+RUNCLOCK_WARNINGS_AS_ERRORS = "OFF"
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
@@ -89,3 +89,17 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 [tool.codespell]
 skip = "build*,*.lock"
 ignore-words-list = "caf"
+
+[tool.coverage.run]
+# measures the installed package
+source_pkgs = ["runclock"]
+branch = true
+parallel = true
+relative_files = true
+
+[tool.coverage.paths]
+runclock = ["python/runclock", "*/site-packages/runclock"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -1,4 +1,8 @@
 include(FetchContent)
+# builds Catch2 with the same standard as the tests
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 FetchContent_Declare(
     Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
@@ -36,3 +40,21 @@ target_link_libraries(runclock_mcu_profile_check PRIVATE runclock::runclock runc
 if(NOT MSVC)
     target_compile_options(runclock_mcu_profile_check PRIVATE -fno-exceptions -fno-rtti)
 endif()
+
+# each public header compiles on its own, with one generated TU per header
+file(
+    GLOB_RECURSE runclock_public_headers
+    CONFIGURE_DEPENDS
+    RELATIVE "${PROJECT_SOURCE_DIR}/include"
+    "${PROJECT_SOURCE_DIR}/include/runclock/*.hpp"
+)
+
+set(header_check_sources "")
+foreach(header IN LISTS runclock_public_headers)
+    string(MAKE_C_IDENTIFIER "${header}" name)
+    set(source "${CMAKE_CURRENT_BINARY_DIR}/header_check/${name}.cpp")
+    file(CONFIGURE OUTPUT "${source}" CONTENT "#include \"${header}\"\n#include \"${header}\"\n")
+    list(APPEND header_check_sources "${source}")
+endforeach()
+add_library(runclock_header_check OBJECT ${header_check_sources})
+target_link_libraries(runclock_header_check PRIVATE runclock::runclock runclock_warnings)

@@ -20,3 +20,7 @@ runs/
 dist/
 wheelhouse/
 .venv*/
+
+.coverage*
+coverage-*.xml
+coverage-*.txt

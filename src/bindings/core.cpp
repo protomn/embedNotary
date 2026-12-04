@@ -112,7 +112,7 @@ public:
 
     SnapshotRows snapshot() const {
         return with_run([](auto& run) {
-            const auto snap = unwrap(run.recorder().snapshot(), "unwrap");
+            const auto snap = unwrap(run.recorder().snapshot(), "snapshot");
             std::vector<EventRow> rows;
             rows.reserve(snap.events.size());
             for (const auto& e : snap.events) {

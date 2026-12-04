@@ -32,6 +32,32 @@ if(RUNCLOCK_WARNINGS_AS_ERRORS)
     target_compile_options(runclock_warnings INTERFACE $<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>)
 endif()
 
+set(RUNCLOCK_SANITIZE
+    ""
+    CACHE STRING
+    "Sanitizers to build with, e.g. ASan, UBSan, or TSan (GCC/Clang only)"
+)
+option(RUNCLOCK_COVERAGE "Build with gcov coverage instrumentation (GCC/Clang only)" OFF)
+if(RUNCLOCK_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "RUNCLOCK_SANITIZE is not supported with MSVC")
+    endif()
+    add_compile_options(
+        -fsanitize=${RUNCLOCK_SANITIZE}
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=all
+    )
+    add_link_options(-fsanitize=${RUNCLOCK_SANITIZE})
+endif()
+
+if(RUNCLOCK_COVERAGE)
+    if(MSVC)
+        message(FATAL_ERROR "RUNCLOCK_COVERAGE is not supported with MSVC")
+    endif()
+    add_compile_options(--coverage -O0)
+    add_link_options(--coverage)
+endif()
+
 if(RUNCLOCK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests/cpp)

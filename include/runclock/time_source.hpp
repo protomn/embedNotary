@@ -15,7 +15,7 @@ namespace runclock {
 /// Narrower hardware counters (int32_t) must be widened and wrap corrected
 /// by the backend before they reach the here.
 /// It may be called concurrently by every producer context the platform
-/// uses, never blocks, only allocates and throws
+/// uses, never blocks, allocates or throws
 /// period() returns the nominal seconds per tick ratio, which remains constant
 /// for the source's lifetime
 /// backend_name is a stable identifier written to run.json

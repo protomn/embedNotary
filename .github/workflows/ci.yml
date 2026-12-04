@@ -1,0 +1,269 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+  CTEST_OUTPUT_ON_FAILURE: 1
+  CTEST_PARALLEL_LEVEL: 4
+
+jobs:
+  # A quick job everything else waits on, so a broken change fails in about
+  # two minutes instead of fanning out across the whole matrix.
+  fast:
+    name: Fast check (Linux, GCC 15, Debug + Python)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      CXX: g++-15
+      CXXFLAGS: -D_GLIBCXX_ASSERTIONS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build
+      - run: ctest --test-dir build
+      - run: python -m pip install ".[test]"
+      - run: python -m pytest -q
+
+  native:
+    name: ${{ matrix.config.name }} (${{ matrix.build_type }})
+    needs: fast
+    runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+        config:
+          - name: Linux x86_64 GCC 15
+            os: ubuntu-26.04
+            cxx: g++-15
+            cxxflags: -D_GLIBCXX_ASSERTIONS
+          - name: Linux x86_64 GCC 13
+            os: ubuntu-26.04
+            cxx: g++-13
+            cxxflags: -D_GLIBCXX_ASSERTIONS
+          - name: Linux x86_64 Clang 21 libc++
+            os: ubuntu-26.04
+            cxx: clang++-21
+            cxxflags: -stdlib=libc++ -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
+            apt: libc++-21-dev libc++abi-21-dev
+          - name: Linux x86_64 Clang 20 libstdc++
+            os: ubuntu-26.04
+            cxx: clang++-20
+            cxxflags: -D_GLIBCXX_ASSERTIONS
+          - name: Linux arm64 GCC 15
+            os: ubuntu-26.04-arm
+            cxx: g++-15
+            cxxflags: -D_GLIBCXX_ASSERTIONS
+          - name: macOS arm64 AppleClang
+            os: macos-26
+            cxxflags: -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
+          - name: macOS x86_64 AppleClang
+            os: macos-15-intel
+            cxxflags: -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
+          - name: Windows x64 MSVC
+            os: windows-2025
+            arch: x64
+          - name: Windows x86 MSVC
+            os: windows-2025
+            arch: Win32
+          - name: Windows ARM64 MSVC
+            os: windows-11-arm
+            arch: ARM64
+    env:
+      BUILD_TYPE: ${{ matrix.build_type }}
+      CXX: ${{ matrix.config.cxx }}
+      CXXFLAGS: ${{ matrix.config.cxxflags }}
+      ARCH: ${{ matrix.config.arch }}
+      APT_PACKAGES: ${{ matrix.config.apt }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install system packages
+        if: matrix.config.apt
+        run: |
+          sudo apt-get update
+          read -ra packages <<< "$APT_PACKAGES"
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+      - name: Configure
+        run: |
+          [[ -n "$CXX" ]] || unset CXX   # empty: use the platform compiler
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Visual Studio generator; the architecture picks x64/Win32/ARM64.
+            cmake -S . -B build -A "$ARCH"
+          else
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+          fi
+      - name: Build
+        run: cmake --build build --config "$BUILD_TYPE"
+      - name: Test
+        run: ctest --test-dir build --build-config "$BUILD_TYPE"
+      - name: Clock diagnostics
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            "build/tools/$BUILD_TYPE/runclock_diagnostics.exe"
+          else
+            build/tools/runclock_diagnostics
+          fi
+
+  python:
+    name: Python ${{ matrix.python }} ${{ matrix.arch || '' }} on ${{ matrix.os }}
+    needs: fast
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-15-intel, windows-2025, windows-11-arm]
+        python: ["3.12", "3.14", "3.14t"]
+        include:
+          - os: windows-2025
+            python: "3.14"
+            arch: x86
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install ".[test]"
+      - run: python -m pytest -q
+
+  sanitizers:
+    name: Sanitizer (${{ matrix.sanitizer }})
+    needs: fast
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: ["address,undefined", "thread"]
+    env:
+      CXX: clang++-21
+      SANITIZER: ${{ matrix.sanitizer }}
+      ASAN_OPTIONS: detect_leaks=1:detect_stack_use_after_return=1:strict_string_checks=1:check_initialization_order=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lower ASLR entropy (TSan cannot map its shadow memory otherwise)
+        if: matrix.sanitizer == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DRUNCLOCK_SANITIZE="$SANITIZER" -DRUNCLOCK_BUILD_TOOLS=OFF
+      - run: cmake --build build
+      - name: Test (three times; races show up intermittently)
+        run: ctest --test-dir build --repeat until-fail:3
+
+  coverage:
+    name: Coverage
+    needs: fast
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write  # tokenless Codecov upload via OIDC
+    env:
+      CXX: g++-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install gcovr==8.9 coverage==7.18.0 ".[test]"
+      - name: C++ coverage
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+                -DRUNCLOCK_COVERAGE=ON -DRUNCLOCK_BUILD_TOOLS=OFF
+          cmake --build build
+          ctest --test-dir build
+          gcovr --gcov-executable gcov-15 --object-directory build --xml-pretty coverage-cpp.xml
+      - name: Python coverage
+        run: |
+          python -m coverage run -m pytest -q
+          python -m coverage combine
+          python -m coverage report
+          python -m coverage xml -o coverage-python.xml
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          files: coverage-cpp.xml
+          flags: cpp
+          use_oidc: true
+          fail_ci_if_error: false  # fork PRs get no OIDC token
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          files: coverage-python.xml
+          flags: python
+          use_oidc: true
+          fail_ci_if_error: false
+
+  mcu:
+    name: MCU cross-compile (Cortex-M4, arm-none-eabi-gcc)
+    needs: fast
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the bare-metal toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Compile the portable core as firmware would
+        run: |
+          arm-none-eabi-g++ --version | head -1
+          flags=(
+            -std=c++23 -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16
+            -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
+            -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror
+            -Iinclude
+          )
+          arm-none-eabi-g++ "${flags[@]}" -c tests/cpp/mcu_profile_check.cpp -o mcu_profile_check.o
+          arm-none-eabi-size mcu_profile_check.o
+
+  # One stable check name for branch protection, whatever the matrix becomes.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [fast, native, python, sanitizers, coverage, mcu]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success ]] || exit 1
+          done

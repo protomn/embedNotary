@@ -1,0 +1,8 @@
+# actionlint's built-in list of GitHub-hosted runner labels lags behind new
+# images. Labels listed here are accepted as valid; remove each one once
+# actionlint knows it.
+
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
