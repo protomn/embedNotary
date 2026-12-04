@@ -52,6 +52,10 @@ environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 manylinux-armv7l-image = "manylinux_2_35"
+# above image is Ubuntu 22.04, with gcc 11, which doesn't support <expected>
+# gcc 12 supports it
+before-all = "apt-get update && apt-get install -y --no-install-recommends g++-12"
+environment = { CXX = "g++-12" }
 
 [tool.ruff]
 line-length = 100
