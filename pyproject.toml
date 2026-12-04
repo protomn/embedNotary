@@ -37,7 +37,6 @@ testpaths = ["tests/python"]
 [tool.cibuildwheel]
 # cp312 build abi3 wheel, cp314t builds separate free threaded wheel
 build = ["cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*"]
-build-frontend = "build[uv]"
 build-verbosity = 1
 test-requires = ["pytest>=8"]
 test-sources = ["tests/python"]
