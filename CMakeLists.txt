@@ -78,7 +78,7 @@ if(RUNCLOCK_BUILD_PYTHON)
 
     # abi3 wheel for CPython 3.12+
     # no-GIL build when compiled against 3.14t
-    nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC src/bindings/core.cpp)
+    nanobind_add_module(_core STABLE_ABI FREE_THREADED NB_STATIC NB_SUPPRESS_WARNINGS src/bindings/core.cpp)
     target_link_libraries(_core PRIVATE runclock::runclock runclock_warnings)
 
     install(TARGETS _core LIBRARY DESTINATION runclock)
