@@ -205,7 +205,7 @@ jobs:
                 -DRUNCLOCK_COVERAGE=ON -DRUNCLOCK_BUILD_TOOLS=OFF
           cmake --build build
           ctest --test-dir build
-          gcovr --gcov-executable gcov-15 --object-directory build --xml-pretty coverage-cpp.xml
+          gcovr --gcov-executable gcov-15 --object-directory build --xml coverage-cpp.xml --xml-pretty
       - name: Python coverage
         run: |
           python -m coverage run -m pytest -q
@@ -246,7 +246,7 @@ jobs:
             -std=c++23 -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16
             -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
             -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror
-            -Iinclude
+            -Wno-psabi -Iinclude
           )
           arm-none-eabi-g++ "${flags[@]}" -c tests/cpp/mcu_profile_check.cpp -o mcu_profile_check.o
           arm-none-eabi-size mcu_profile_check.o

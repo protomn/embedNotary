@@ -2,11 +2,23 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <limits>
-#include <print>
+#include <string>
+#include <utility>
 
 #include "runclock/backends/steady.hpp"
 #include "runclock/run_clock.hpp"
+
+namespace {
+/// std::format to maintain compatibility with GCC 13
+template <class... Args>
+void println(std::FILE* out, std::format_string<Args...> fmt, Args&&... args) {
+    const std::string line = std::format(fmt, std::forward<Args>(args)...);
+    std::fwrite(line.data(), 1, line.size(), out);
+    std::fputc('\n', out);
+}
+}  // namespace
 
 // an exception that escapes here must end the tool.
 // NOLINTNEXTLINE(bugprone-exception-escape)
@@ -18,7 +30,7 @@ int main() {
     const auto clock = RunClock<SteadySource>::create();
 
     if (!clock) {
-        std::println(stderr, "Clock creation failed: {}", to_string(clock.error()));
+        println(stderr, "Clock creation failed: {}", to_string(clock.error()));
         return EXIT_FAILURE;
     }
 
@@ -31,7 +43,7 @@ int main() {
     for (int i{}; i < kReads; ++i) {
         const auto now = clock->now_ns();
         if (!now) {
-            std::println(stderr, "Read {} failed: {}", i, to_string(now.error()));
+            println(stderr, "Read {} failed: {}", i, to_string(now.error()));
             return EXIT_FAILURE;
         }
 
@@ -52,11 +64,11 @@ int main() {
     const double mean_read_ns =
         static_cast<double>(previous - first) / static_cast<double>(kReads - 1);
 
-    std::println("backend            : {}", RunClock<SteadySource>::backend_name());
-    std::println("nominal period     : {}/{} s per tick", period.num, period.den);
-    std::println("consecutive reads  : {}", kReads);
-    std::println("smallest step seen : {} ns", smallest_step);
-    std::println("equal-value reads  : {}", equal_reads);
-    std::println("mean time per read : {:.1f} ns", mean_read_ns);
+    println(stdout, "backend            : {}", RunClock<SteadySource>::backend_name());
+    println(stdout, "nominal period     : {}/{} s per tick", period.num, period.den);
+    println(stdout, "consecutive reads  : {}", kReads);
+    println(stdout, "smallest step seen : {} ns", smallest_step);
+    println(stdout, "equal-value reads  : {}", equal_reads);
+    println(stdout, "mean time per read : {:.1f} ns", mean_read_ns);
     return EXIT_SUCCESS;
 }

@@ -184,7 +184,9 @@ TEST_CASE("concurrent producers: every accepted mark appears exactly once") {
     std::atomic<int> accepted_calls{0};
     std::atomic<int> full_calls{0};
     {
-        std::vector<std::jthread> producers;
+        /// uses std::thread instead of std::jthread to maintain compatibility
+        /// with Xcode 16, which provides std::jthread with -fexperimental-library
+        std::vector<std::thread> producers;
         for (int t = 0; t < kThreads; ++t) {
             producers.emplace_back([&, t] {
                 const std::string source = "producer" + std::to_string(t);
@@ -199,7 +201,8 @@ TEST_CASE("concurrent producers: every accepted mark appears exactly once") {
                 }
             });
         }
-    }  // jthreads join here
+        for (auto& producer : producers) producer.join();
+    }
     recorder.finish();
 
     const auto snap = recorder.snapshot().value();
@@ -225,7 +228,7 @@ TEST_CASE("finish racing with producers: results stay consistent") {
     std::atomic<int> accepted_calls{0};
     std::atomic<bool> unexpected_error{false};  // Catch2 assertions are not thread-safe
     {
-        std::jthread producer([&] {
+        std::thread producer([&] {
             for (;;) {
                 const auto r = recorder.mark("src", "ev");
                 started = true;
@@ -241,6 +244,7 @@ TEST_CASE("finish racing with producers: results stay consistent") {
             std::this_thread::yield();
         }
         recorder.finish();
+        producer.join();
     }
 
     CHECK_FALSE(unexpected_error.load());
