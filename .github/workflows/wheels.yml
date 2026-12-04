@@ -70,7 +70,9 @@ jobs:
       matrix:
         include:
           - {name: linux-x86_64, os: ubuntu-26.04, archs: x86_64}
-          - {name: linux-i686, os: ubuntu-26.04, archs: i686}
+          # docker 29.4.2 on Ubuntu 26.04 blocks socketcall which means
+          # 32-bit glibc containers get no DNS
+          - {name: linux-i686, os: ubuntu-24.04, archs: i686}
           - {name: linux-aarch64, os: ubuntu-26.04-arm, archs: aarch64}
           # No native runners for these: built and tested under QEMU
           - {name: linux-ppc64le, os: ubuntu-26.04, archs: ppc64le, qemu: ppc64le}
