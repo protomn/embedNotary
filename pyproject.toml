@@ -6,6 +6,7 @@ build-backend = "scikit_build_core.build"
 name = "runclock"
 version = "0.1.0"
 description = "Monotonic run clock and event recorder for bench timing tests"
+readme = "README.md"
 requires-python = ">=3.12"
 classifiers = [
     "Programming Language :: C++",

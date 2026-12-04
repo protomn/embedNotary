@@ -1,0 +1,136 @@
+name: Wheels
+
+# Builds every distribution to be published
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - ".github/workflows/wheels.yml"
+      - "pyproject.toml"
+      - "CMakeLists.txt"
+      - "include/**"
+      - "src/**"
+      - "python/**"
+      - "tests/python/**"
+  pull_request:
+    paths:
+      - ".github/workflows/wheels.yml"
+      - "pyproject.toml"
+      - "CMakeLists.txt"
+      - "include/**"
+      - "src/**"
+      - "python/**"
+      - "tests/python/**"
+  schedule:
+    - cron: "17 3 * * 1"  # weekly (Mondays 03:17 UTC): catches toolchain/image drift
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sdist:
+    name: sdist
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install build==1.6.1 twine==7.0.0
+      - run: python -m build --sdist
+      - run: python -m twine check --strict dist/*
+      - name: Build and test from the sdist alone
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.tar.gz pytest
+          cd "$RUNNER_TEMP"
+          tar xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q runclock-*/tests/python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    name: Wheels ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.qemu && 90 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, os: ubuntu-26.04, archs: x86_64}
+          - {name: linux-i686, os: ubuntu-26.04, archs: i686}
+          - {name: linux-aarch64, os: ubuntu-26.04-arm, archs: aarch64}
+          # No native runners for these: built and tested under QEMU
+          - {name: linux-ppc64le, os: ubuntu-26.04, archs: ppc64le, qemu: ppc64le}
+          - {name: linux-s390x, os: ubuntu-26.04, archs: s390x, qemu: s390x}
+          - {name: linux-armv7l, os: ubuntu-26.04, archs: armv7l, qemu: arm}
+          - {name: macos-arm64, os: macos-26, archs: arm64}
+          - {name: macos-x86_64, os: macos-15-intel, archs: x86_64}
+          - {name: windows-AMD64, os: windows-2025, archs: AMD64}
+          - {name: windows-x86, os: windows-2025, archs: x86}
+          - {name: windows-ARM64, os: windows-11-arm, archs: ARM64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+        if: matrix.qemu
+        with:
+          platforms: ${{ matrix.qemu }}
+      - uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e  # v4.3.5
+        env:
+          CIBW_ARCHS: ${{ matrix.archs }}
+        with:
+          output-dir: wheelhouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist-wheels-${{ matrix.name }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  # Gathers everything into one artifact
+  dist:
+    name: All distributions
+    needs: [sdist, wheels]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      # Per platform target: one cp312-abi3 wheel and one cp314t wheel.
+      # Linux: 6 architectures x (manylinux + musllinux) = 12 targets;
+      # macOS: 2; Windows: 3. (12 + 2 + 3) x 2 = 34.
+      EXPECTED_WHEELS: 34
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install twine==7.0.0
+      - name: Check metadata and completeness
+        run: |
+          ls -l dist
+          python -m twine check --strict dist/*
+          wheels=$(find dist -name '*.whl' | wc -l)
+          sdists=$(find dist -name '*.tar.gz' | wc -l)
+          echo "wheels: $wheels (expected $EXPECTED_WHEELS), sdists: $sdists"
+          [[ "$wheels" -eq "$EXPECTED_WHEELS" && "$sdists" -eq 1 ]]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
