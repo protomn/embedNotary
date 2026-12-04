@@ -11,8 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "../../include/runclock/backends/fake.hpp"
-#include "../../include/runclock/recorder.hpp"
+#include "runclock/backends/fake.hpp"
+#include "runclock/recorder.hpp"
 
 using runclock::Event;
 using runclock::FakeSource;

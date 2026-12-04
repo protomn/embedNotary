@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -46,6 +47,12 @@ namespace runclock
 
                 catch (const std::bad_alloc&)
                 {
+                    return std::unexpected(Status::allocation_failure);
+                }
+                catch (const std::length_error&)
+                {
+                    /// capacity * sizeof(Event) exceeds vector capacity
+                    /// reachable on 32-bit targets
                     return std::unexpected(Status::allocation_failure);
                 }
             }

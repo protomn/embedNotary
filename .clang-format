@@ -1,0 +1,18 @@
+# Style file for the repo
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++23
+ColumnLimit: 100
+IndentWidth: 4
+AccessModifierOffset: -4
+PointerAlignment: Left
+DerivePointerAlignment: false
+QualifierAlignment: Leave
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: true
+AllowConsecutiveShortCaseStatements:
+  Enabled: true
+IndentCaseLabels: true
+
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive

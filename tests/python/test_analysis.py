@@ -62,7 +62,7 @@ def test_equal_timestamps_give_zero_interval(tmp_path):
     assert interval_ns(record, LINK_LOST, BRAKE) == 0
 
 
-@pytest.mark.parametrize("ns, text", [
+@pytest.mark.parametrize(("ns, text"), [
     (40 * MS, "40.000000 ms"),
     (499_700_000, "499.700000 ms"),
     (1, "0.000001 ms"),

@@ -53,7 +53,7 @@ namespace runclock
                 /// sample at the call to prevent timestamp delay due to contention
                 const auto t = clock_.now_ns();
 
-                ScopedLock guard{lock_};
+                const ScopedLock guard{lock_};
                 if (finished_)
                     return std::unexpected(Status::invalid_state);
 
@@ -90,13 +90,13 @@ namespace runclock
             /// close recording to new marks
             void finish() noexcept(kNoexceptLock)
             {
-                ScopedLock guard{lock_};
+                const ScopedLock guard{lock_};
                 finished_ = true;
             }
 
             bool is_finished() const noexcept(kNoexceptLock)
             {
-                ScopedLock guard{lock_};
+                const ScopedLock guard{lock_};
                 return finished_;
             }
 
@@ -104,7 +104,7 @@ namespace runclock
             /// the returned span can be read without a lock
             std::expected<Snapshot, Status> snapshot() const noexcept(kNoexceptLock)
             {
-                ScopedLock guard{lock_};
+                const ScopedLock guard{lock_};
                 if (!finished_)
                     return std::unexpected(Status::invalid_state);
 

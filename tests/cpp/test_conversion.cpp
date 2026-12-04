@@ -5,7 +5,7 @@
 #include <expected>
 #include <limits>
 
-#include "../../include/runclock/conversion.hpp"
+#include "runclock/conversion.hpp"
 
 using runclock::Status;
 using runclock::TickConverter;

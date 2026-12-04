@@ -2,15 +2,14 @@
 #include <cstdint>
 #include <string_view>
 
-#include "../include/runclock/conversion.hpp"
-#include "../include/runclock/event.hpp"
-#include "../include/runclock/label.hpp"
-#include "../include/runclock/conversion.hpp"
-#include "../include/runclock/lock.hpp"
-#include "../include/runclock/recorder.hpp"
-#include "../include/runclock/run_clock.hpp"
-#include "../include/runclock/status.hpp"
-#include "../include/runclock/time_source.hpp"
+#include "runclock/conversion.hpp"
+#include "runclock/event.hpp"
+#include "runclock/label.hpp"
+#include "runclock/lock.hpp"
+#include "runclock/recorder.hpp"
+#include "runclock/run_clock.hpp"
+#include "runclock/status.hpp"
+#include "runclock/time_source.hpp"
 
 namespace mcu_profile_check
 {

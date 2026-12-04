@@ -7,10 +7,10 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, Self
 
 from runclock import _core
 from runclock._record import EventRow, Evidence, is_identifier, write_record
@@ -21,14 +21,14 @@ class Run:
 
     Use as a context manager. Leaving the block closes the native run.
     """
-    def __init__(self, native: Any, *, run_id: str | None = None,
+    def __init__(self, native: _core.Run | _core.testing.FakeRun, *, run_id: str | None = None,
                 clock_id: str | None = None) -> None:
         self._native = native
         self._run_id = _checked_id(run_id, "run_id") if run_id else f"run-{uuid.uuid4()}"
         self._clock_id = _checked_id(clock_id, "clock_id") if clock_id else f"clock-{uuid.uuid4()}"
 
         # all timing uses the monotonic clock
-        self._started_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._started_utc = datetime.now(UTC).isoformat(timespec="seconds")
 
     @classmethod
     def create(cls, capacity: int = 128, *, run_id: str | None = None,
@@ -112,7 +112,7 @@ class Run:
     def close(self) -> None:
         self._native.close()
 
-    def __enter__(self) -> Run:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type: type[BaseException] | None,

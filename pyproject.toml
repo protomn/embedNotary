@@ -52,3 +52,40 @@ environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
 [[tool.cibuildwheel.overrides]]
 select = "*-manylinux_armv7l"
 manylinux-armv7l-image = "manylinux_2_35"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["python", "tests/python"]
+extern-exclude = ["python/runclock/_core"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import order
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "PT",       # pytest style
+    "PIE", "RET", "PERF", "PGH",
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignore]
+"tests/**" = ["PT011", "PT018", "SIM117"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["runclock"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["python/runclock"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.codespell]
+skip = "build*,*.lock"
+ignore-words-list = "caf"

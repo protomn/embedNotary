@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-#include "../include/runclock/label.hpp"
+#include "runclock/label.hpp"
 
 using runclock::is_valid_label;
 using runclock::Label;

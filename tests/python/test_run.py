@@ -183,3 +183,11 @@ def test_spreadsheet_mangled_timestamp_is_rejected(record_dir):
     rewrite_csv(record_dir, lambda rows: rows[1].__setitem__(2, "1.0E+08"))
     with pytest.raises(InvalidRecordError, match="not an integer"):
         load_run(record_dir)
+
+def test_unknown_schema_version_is_rejected(record_dir):
+    path = record_dir / "run.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["schema_version"] = 2
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(InvalidRecordError, match="schema_version"):
+        load_run(record_dir)

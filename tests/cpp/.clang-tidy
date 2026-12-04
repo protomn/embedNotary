@@ -1,0 +1,6 @@
+InheritParentConfig: true
+Checks: >
+  -misc-const-correctness,
+  -misc-use-internal-linkage,
+  -modernize-use-integer-sign-comparison,
+  -performance-inefficient-vector-operation

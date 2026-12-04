@@ -17,8 +17,15 @@ class FakeRun(Run):
     """
     a Run whose clock moves only when the caller moves it
     """
+    def __init__(self, native: _core.testing.FakeRun,
+                 *,
+                 run_id: str | None = None,
+                 clock_id: str | None = None) -> None:
+        super().__init__(native, run_id=run_id, clock_id=clock_id)
+        self._fake = native
+
     @classmethod
-    def create(  # type: ignore[override]
+    def create(
         cls,
         capacity: int = 128,
         *,
@@ -31,14 +38,14 @@ class FakeRun(Run):
         return cls(native, run_id=run_id, clock_id=clock_id)
 
     def set_ticks(self, ticks: int) -> None:
-        self._native.set_ticks(ticks)
+        self._fake.set_ticks(ticks)
 
     def advance(self, delta: int) -> None:
-        self._native.advance(delta)
+        self._fake.advance(delta)
 
     @property
     def ticks(self) -> int:
-        return self._native.ticks
+        return self._fake.ticks
 
     def export(
         self,

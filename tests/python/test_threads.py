@@ -43,27 +43,32 @@ def test_parallel_marks_are_all_recorded_once():
     assert [e[1] for e in events] == list(range(1, threads * marks + 1))
     assert len({(e[2], e[3]) for e in events}) == threads * marks
 
+def close_while_marking(producers):
+    run = _core.Run(10_000)
+    start = threading.Barrier(producers + 1)
+
+    def produce():
+        start.wait()
+        while True:
+            try:
+                run.mark("src", "ev")
+            except BufferFullError:
+                continue
+            except InvalidStateError:
+                return
+
+    workers = [threading.Thread(target=produce) for _ in range(producers)]
+    for w in workers:
+        w.start()
+
+    start.wait()
+    run.close()
+
+    for w in workers:
+        w.join()
+
+    return run
 
 def test_close_racing_with_producers_is_safe():
     for _ in range(20):
-        run = _core.Run(10_000)
-        start = threading.Barrier(5)
-
-        def produce():
-            start.wait()
-            while True:
-                try:
-                    run.mark("src", "ev")
-                except BufferFullError:
-                    continue
-                except InvalidStateError:
-                    return  # closed underneath us: the expected way out
-
-        workers = [threading.Thread(target=produce) for _ in range(4)]
-        for w in workers:
-            w.start()
-        start.wait()
-        run.close()
-        for w in workers:
-            w.join()
-        assert run.closed
+        assert close_while_marking(producers=4).closed

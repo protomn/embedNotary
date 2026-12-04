@@ -19,10 +19,10 @@
 #include <utility>
 #include <vector>
 
-#include "../../include/runclock/backends/fake.hpp"
-#include "../../include/runclock/backends/steady.hpp"
-#include "../../include/runclock/desktop/run.hpp"
-#include "../../include/runclock/status.hpp"
+#include "runclock/backends/fake.hpp"
+#include "runclock/backends/steady.hpp"
+#include "runclock/desktop/run.hpp"
+#include "runclock/status.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -228,20 +228,23 @@ namespace
     }
 }   // namespace
 
+// NOLINTNEXTLINE(bugprone-signed-bitwise,misc-use-anonymous-namespace): nanobind macro
 NB_MODULE(_core, m)
 {
     m.doc() = "Native run clock and event recorder.";
 
+    // NOLINTBEGIN(bugprone-unused-raii,bugprone-throw-keyword-missing)
     const auto base = nb::exception<RunClockError>(m, "RunClockError");
     nb::exception<InvalidStateError>(m, "InvalidStateError", base);
     nb::exception<BufferFullError>(m, "BufferFullError", base);
     nb::exception<ClockError>(m, "ClockError", base);
+    // NOLINTEND(bugprone-unused-raii,bugprone-throw-keyword-missing)
 
     nb::class_<SteadyRun> run(m, "Run", "A run on the desktop steady clock.");
     run.def(nb::init<uint32_t>(), "capacity"_a);
     bind_run_api(run);
 
-    auto testing = m.def_submodule("testing", "Deterministic fake-clock runs.");
+    const auto testing = m.def_submodule("testing", "Deterministic fake-clock runs.");
     nb::class_<FakeRun> fake(testing, "FakeRun", "A run whose clock the caller sets.");
     fake.def(nb::init<std::uint32_t, std::int64_t, std::int64_t, std::int64_t>(),
              "capacity"_a, "period_num"_a = 1, "period_den"_a = 1'000'000'000,

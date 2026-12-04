@@ -1,0 +1,81 @@
+name: Lint
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pre-commit:
+    name: pre-commit hooks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: python -m pip install pre-commit==4.7.0
+      - run: pre-commit run --all-files --show-diff-on-failure --color=always
+
+  clang-tidy:
+    name: clang-tidy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install clang-tidy==23.1.6 nanobind==3.1.0 ninja==1.13.2
+      - name: Configure (compile_commands.json for every target)
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DRUNCLOCK_BUILD_PYTHON=ON
+          -Dnanobind_DIR="$(python -m nanobind --cmake_dir)"
+      - name: Build (generates Catch2's config header)
+        run: cmake --build build
+      - name: clang-tidy
+        run: >
+          run-clang-tidy.py -p build -quiet -warnings-as-errors='*'
+          "$PWD/(src|tools|tests/cpp)/"
+
+  stubs:
+    name: type stubs match the module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install . nanobind==3.1.0
+      - name: Regenerate stubs and compare
+        run: |
+          cd "$RUNNER_TEMP"   # import the installed package, not ./python
+          python -m nanobind.stubgen -q -m runclock._core -r -O "$GITHUB_WORKSPACE/python/runclock"
+          cd "$GITHUB_WORKSPACE"
+          if ! git diff --exit-code -- python/runclock/_core; then
+            echo "::error::Stubs are stale. Rebuild, then run: python -m nanobind.stubgen -m runclock._core -r -O python/runclock"
+            exit 1
+          fi

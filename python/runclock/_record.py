@@ -135,7 +135,7 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
         raise InvalidRecordError(f"{metadata_path}: not valid JSON ({exc})") from exc
     if not isinstance(meta, dict):
         raise InvalidRecordError(f"{metadata_path}: expected a JSON object.")
-    if meta.get("schema_version" != SCHEMA_VERSION):
+    if meta.get("schema_version") != SCHEMA_VERSION:
         raise InvalidRecordError(f"{metadata_path}: unsupported schema_version")
 
     run_id = _require(meta, "run_id", str)

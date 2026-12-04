@@ -5,10 +5,10 @@
 #include <expected>
 #include <string_view>
 
-#include "../include/runclock/backends/fake.hpp"
-#include "../include/runclock/backends/steady.hpp"
-#include "../include/runclock/run_clock.hpp"
-#include "../include/runclock/time_source.hpp"
+#include "runclock/backends/fake.hpp"
+#include "runclock/backends/steady.hpp"
+#include "runclock/run_clock.hpp"
+#include "runclock/time_source.hpp"
 #include "runclock/conversion.hpp"
 #include "runclock/status.hpp"
 

@@ -5,9 +5,11 @@
 #include <limits>
 #include <print>
 
-#include "../include/runclock/backends/steady.hpp"
-#include "../include/runclock/run_clock.hpp"
+#include "runclock/backends/steady.hpp"
+#include "runclock/run_clock.hpp"
 
+// an exception that escapes here must end the tool.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main()
 {
     using runclock::RunClock;
@@ -54,7 +56,7 @@ int main()
     const auto period = clock->period();
     const double mean_read_ns = static_cast<double>(previous - first) / static_cast<double>(kReads - 1);
 
-    std::println("backend            : {}", clock->backend_name());
+    std::println("backend            : {}", RunClock<SteadySource>::backend_name());
     std::println("nominal period     : {}/{} s per tick", period.num, period.den);
     std::println("consecutive reads  : {}", kReads);
     std::println("smallest step seen : {} ns", smallest_step);

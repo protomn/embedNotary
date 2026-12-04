@@ -1,0 +1,4 @@
+# CMake formatting
+indent: 4
+line_length: 100
+warn_about_unknown_commands: false
