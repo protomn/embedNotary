@@ -1,0 +1,192 @@
+name: Nightly
+
+# Slow or early-warning checks that should not hold up a pull request:
+# long fuzzing with a corpus kept between nights, valgrind, and builds
+# against the development heads of build tools and the next Python.
+on:
+  schedule:
+    - cron: "23 16 * * *"  # 03:23 in Melbourne (AEDT)
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: Seconds to fuzz each target
+        type: choice
+        options: ["600", "1800", "3600"]
+        default: "1800"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_label, fuzz_conversion, fuzz_recorder]
+    env:
+      CXX: clang++-21
+      TARGET: ${{ matrix.target }}
+      FUZZ_SECONDS: ${{ inputs.fuzz_seconds || '1800' }}
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore the corpus from earlier nights
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Build with libFuzzer, ASan and UBSan
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DRUNCLOCK_BUILD_FUZZERS=ON -DRUNCLOCK_BUILD_TESTS=OFF -DRUNCLOCK_BUILD_TOOLS=OFF \
+                -DRUNCLOCK_SANITIZE=address,undefined
+          cmake --build build --target "$TARGET"
+      - name: Replay saved regression inputs
+        run: ctest --test-dir build -R "^${TARGET}_regressions$" --output-on-failure
+      - name: Fuzz on every core
+        run: |
+          mkdir -p "corpus/$TARGET" crashes
+          "build/fuzz/$TARGET" "corpus/$TARGET" -fork="$(nproc)" \
+            -max_total_time="$FUZZ_SECONDS" -timeout=10 -artifact_prefix=crashes/
+      - name: Minimise the corpus
+        run: |
+          mkdir minimised
+          "build/fuzz/$TARGET" -merge=1 minimised "corpus/$TARGET"
+          rm -rf "corpus/$TARGET"
+          mv minimised "corpus/$TARGET"
+          echo "corpus: $(find "corpus/$TARGET" -type f | wc -l) inputs"
+      - name: Save the corpus for tomorrow
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: crashes/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  valgrind:
+    name: Valgrind (memcheck)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      CXX: g++-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Last night's corpora: valgrind also catches reads of uninitialised
+      # memory, which the ASan + UBSan fuzz builds do not.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: corpus/fuzz_label
+          key: fuzz-corpus-fuzz_label-${{ github.run_id }}
+          restore-keys: fuzz-corpus-fuzz_label-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: corpus/fuzz_conversion
+          key: fuzz-corpus-fuzz_conversion-${{ github.run_id }}
+          restore-keys: fuzz-corpus-fuzz_conversion-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: corpus/fuzz_recorder
+          key: fuzz-corpus-fuzz_recorder-${{ github.run_id }}
+          restore-keys: fuzz-corpus-fuzz_recorder-
+      - name: Install valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind
+      - name: Build (Debug; GCC gives the fuzz targets the replay driver)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+                -DRUNCLOCK_BUILD_FUZZERS=ON -DRUNCLOCK_BUILD_TOOLS=OFF
+          cmake --build build
+      - name: Native tests and fuzz corpora under memcheck
+        run: |
+          memcheck=(valgrind --quiet --error-exitcode=1 --track-origins=yes
+                    --leak-check=full --errors-for-leak-kinds=definite,indirect)
+          "${memcheck[@]}" build/tests/cpp/runclock_tests
+          for target in fuzz_label fuzz_conversion fuzz_recorder; do
+            mkdir -p "corpus/$target"
+            "${memcheck[@]}" "build/fuzz/$target" "fuzz/regressions/$target" "corpus/$target"
+          done
+
+  upstream:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: nanobind and scikit-build-core development heads
+            python: "3.14"
+            heads: true
+          - name: Python 3.16 pre-release
+            python: "3.16"
+            heads: false
+          - name: Python 3.16t pre-release (free-threaded)
+            python: "3.16t"
+            heads: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - name: Install with build tools from their development heads
+        if: matrix.heads
+        run: |
+          python -m pip install cmake ninja \
+            "nanobind @ git+https://github.com/wjakob/nanobind@master" \
+            "scikit-build-core @ git+https://github.com/scikit-build/scikit-build-core@main"
+          python -m pip install --no-build-isolation -v ".[test]"
+      - name: Install with released build tools
+        if: ${{ !matrix.heads }}
+        run: python -m pip install -v ".[test]"
+      - run: python -m pytest -q -p no:cacheprovider
+
+  # A scheduled failure would otherwise go unnoticed: open an issue, or add
+  # to the open one, so there is one place that tracks it until it is fixed.
+  report:
+    name: Report failure
+    needs: [fuzz, valgrind, upstream]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write  # open or comment on the nightly-failure issue
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the nightly-failure issue
+        run: |
+          gh label create nightly-failure --repo "$REPO" --color B60205 \
+            --description "The nightly workflow is failing" --force
+          number=$(gh issue list --repo "$REPO" --state open --label nightly-failure \
+                     --json number --jq '.[0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$REPO" --label nightly-failure \
+              --title "Nightly workflow failing" \
+              --body "The scheduled nightly run failed: $RUN_URL"
+          fi
