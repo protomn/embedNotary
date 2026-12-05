@@ -118,7 +118,7 @@ jobs:
       - name: Native tests and fuzz corpora under memcheck
         run: |
           memcheck=(valgrind --quiet --error-exitcode=1 --track-origins=yes
-                    --leak-check=full --errors-for-leak-kinds=definite,indirect)
+                    --leak-check=full "--errors-for-leak-kinds=definite,indirect")
           "${memcheck[@]}" build/tests/cpp/embednotary_tests
           for target in fuzz_label fuzz_conversion fuzz_recorder; do
             mkdir -p "corpus/$target"
