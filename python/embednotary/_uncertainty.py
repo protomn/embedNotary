@@ -1,0 +1,266 @@
+"""
+worst case timing bounds in int nanoseconds
+
+each error term tells how far the true interval can sit below and
+above the recorded one, and its basis.
+None -> no bound could be established
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal, get_args
+
+Basis = Literal[
+    "derived",
+    "exact",
+    "declared",
+    "observed_max",
+    "observed_min_step",
+    "measured",
+    "backend_default",
+]
+
+BASES: frozenset[str] = frozenset(get_args(Basis))
+
+PPB = 1_000_000_000
+NS_PER_S = 1_000_000_000
+
+
+def ceil_div(numerator: int, denominator: int) -> int:
+    """
+    int ceiling for numerator / denominator, denominator > 0
+    """
+    return -(-numerator // denominator)
+
+
+def _check_int(value: object, name: str, *, minimum: int = 0) -> int:
+    # bool is a subclass of int, not to be accepted as a number
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer, got {value}")
+    if value < minimum:
+        raise ValueError(f"{name} must be at least {minimum}, got {value}")
+    return value
+
+
+def _check_basis(basis: str, allowed: frozenset[str], name: str) -> None:
+    if basis not in allowed:
+        raise ValueError(f"{name} basis must be one of {sorted(allowed)}, got {basis!r}")
+
+
+@dataclass(frozen=True)
+class Resolution:
+    """
+    clock's real step
+    rounded up to whole nanoseconds
+    """
+
+    value_ns: int
+    basis: Basis
+    samples: int | None = None
+
+    def __post_init__(self) -> None:
+        _check_int(self.value_ns, "resolution", minimum=1)
+        _check_basis(self.basis, frozenset({"derived", "observed_min_step"}), "resolution")
+
+    @classmethod
+    def from_period(cls, period: tuple[int, int]) -> Resolution:
+        """
+        nominal tick period
+        """
+        return cls(nominal_ns(period), "derived")
+
+    @classmethod
+    def observed(cls, period: tuple[int, int], smallest_step_ns: int, samples: int) -> Resolution:
+        """
+        smallest non-zero step between consecutive readings
+        not finer than nominal period
+        """
+        step = _check_int(smallest_step_ns, "smallest step", minimum=1)
+        value = max(nominal_ns(period), step + 1)
+        return cls(value, "observed_min_step", _check_int(samples, "samples", minimum=1))
+
+    @property
+    def quantisation_ns(self) -> int:
+        """
+        a read lies between [t, t + q]
+        """
+        return self.value_ns + 1
+
+
+@dataclass(frozen=True)
+class ReadCost:
+    """
+    time from the mark() call to counter read
+    """
+
+    max_ns: int
+    basis: Basis
+    samples: int | None = None
+    median_ns: int | None = None
+    p99_ns: int | None = None
+
+    def __post_init__(self) -> None:
+        _check_int(self.max_ns, "read cost max")
+        _check_basis(self.basis, frozenset({"exact", "observed_max"}), "read cost")
+
+        if self.median_ns is not None and self.p99_ns is not None:
+            median = _check_int(self.median_ns, "read cost median")
+            p99 = _check_int(self.p99_ns, "read cost p99")
+            if not median <= p99 <= self.max_ns:
+                raise ValueError("read cost must satisfy median <= p99 <= max")
+
+
+@dataclass(frozen=True)
+class Drift:
+    """
+    clock's rate error is at most bound ppb parts per billion
+    """
+
+    bound_ppb: int
+    basis: Basis
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        _check_int(self.bound_ppb, "drift bound")
+        if self.bound_ppb >= PPB:
+            raise ValueError(f"drift bound must be below {PPB}, got {self.bound_ppb}")
+
+        _check_basis(
+            self.basis, frozenset({"exact", "declared", "measured", "backend_default"}), "drift"
+        )
+
+    def widening_ns(self, span_ns: int) -> int:
+        """
+        how far a drift can move a clock span of span_ns
+        """
+        return ceil_div(abs(span_ns) * self.bound_ppb, PPB - self.bound_ppb)
+
+
+@dataclass(frozen=True)
+class Latency:
+    """
+    physical event
+    """
+
+    min_ns: int
+    max_ns: int
+    basis: Basis
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        _check_int(self.min_ns, "latency min")
+        _check_int(self.max_ns, "latency max")
+
+        if self.min_ns > self.max_ns:
+            raise ValueError(f"Latency min {self.min_ns} exceeds max {self.max_ns}")
+        _check_basis(self.basis, frozenset({"exact", "declared", "observed_max"}), "latency")
+
+
+# used when run declares no drift
+DEFAULT_DRIFT: dict[str, Drift] = {
+    "fake": Drift(0, "exact", "simulated time"),
+    "steady": Drift(600_000, "backend_default", "NTP slew limit 500 ppm + oscillator 100 ppm"),
+}
+
+
+def nominal_ns(period: tuple[int, int]) -> int:
+    """
+    tick period in seconds (num, den), rounded up to whole nanoseconds
+    """
+    num, den = period
+    _check_int(num, "period numerator", minimum=1)
+    _check_int(den, "period denominator", minimum=1)
+    return ceil_div(num * NS_PER_S, den)
+
+
+@dataclass(frozen=True)
+class Term:
+    """
+    One contribution to the interval's bounds
+    True interval lies at least below_ns under, at most above_ns over
+    """
+
+    name: str
+    below_ns: int | None
+    above_ns: int | None
+    basis: str | None
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Bounds:
+    nominal_ns: int
+    low_ns: int | None
+    high_ns: int | None
+    terms: tuple[Term, ...]
+
+
+def interval_bounds(
+    start_ns: int,
+    end_ns: int,
+    *,
+    resolution: Resolution | None,
+    read_cost: ReadCost | None,
+    drift: Drift | None,
+    start_latency: Latency | None,
+    end_latency: Latency | None,
+) -> Bounds:
+    """
+    worst case bounds on the true time between two physical events from their
+    recorded timestamps on one clock.
+    """
+    nominal = end_ns - start_ns
+    terms: list[Term] = []
+
+    if resolution is None:
+        terms.append(Term("quantisation", None, None, None, "clock resolution unknown"))
+    else:
+        q = resolution.quantisation_ns
+        terms.append(Term("quantisation", q, q, resolution.basis, f"step {resolution.value_ns} ns"))
+
+    if drift is None or resolution is None:
+        terms.append(Term("drift", None, None, None, "drift unknown"))
+    else:
+        q = resolution.quantisation_ns
+        d = drift.widening_ns(max(abs(nominal - q), abs(nominal + q)))
+        note = f"{drift.bound_ppb} ppb {drift.note}".strip()
+        terms.append(Term("drift", d, d, drift.basis, note))
+
+    if read_cost is None:
+        terms.append(Term("read cost", None, None, None, "read cost unknown"))
+    else:
+        c = read_cost.max_ns
+        terms.append(Term("read cost", c, c, read_cost.basis))
+
+    if start_latency is None:
+        terms.append(Term("start latency", 0, None, None, "not declared"))
+    else:
+        terms.append(
+            Term(
+                "start latency",
+                -start_latency.min_ns,
+                start_latency.max_ns,
+                start_latency.basis,
+                start_latency.note,
+            )
+        )
+
+    if end_latency is None:
+        terms.append(Term("end latency", None, 0, None, "not declared"))
+    else:
+        terms.append(
+            Term(
+                "end latency",
+                end_latency.max_ns,
+                -end_latency.min_ns,
+                end_latency.basis,
+                end_latency.note,
+            )
+        )
+
+    below = [t.below_ns for t in terms]
+    above = [t.above_ns for t in terms]
+    low = None if None in below else nominal - sum(b for b in below if b is not None)
+    high = None if None in above else nominal + sum(a for a in above if a is not None)
+    return Bounds(nominal, low, high, tuple(terms))
