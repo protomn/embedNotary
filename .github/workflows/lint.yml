@@ -57,6 +57,12 @@ jobs:
         run: >
           run-clang-tidy.py -p build -quiet -warnings-as-errors='*'
           "$PWD/(src|tools|tests/cpp)/"
+      - name: Configure (compile_commands.json for every target)
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DRUNCLOCK_BUILD_PYTHON=ON -DRUNCLOCK_BUILD_FUZZERS=ON
+          -Dnanobind_DIR="$(python -m nanobind --cmake_dir)"
+          "$PWD/(src|tools|tests/cpp|fuzz)/"
 
   stubs:
     name: type stubs match the module

@@ -83,3 +83,11 @@ if(RUNCLOCK_BUILD_PYTHON)
 
     install(TARGETS _core LIBRARY DESTINATION runclock)
 endif()
+
+if(RUNCLOCK_BUILD_FUZZERS)
+    if(MSVC)
+        message(FATAL_ERROR "RUNCLOCK_BUILD_FUZZERS needs GCC or Clang")
+    endif()
+    enable_testing()
+    add_subdirectory(fuzz)
+endif()
