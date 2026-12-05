@@ -1,2 +1,2 @@
-add_executable(runclock_diagnostics clock_diagnostics.cpp)
-target_link_libraries(runclock_diagnostics PRIVATE runclock::runclock runclock_warnings)
+add_executable(embednotary_diagnostics clock_diagnostics.cpp)
+target_link_libraries(embednotary_diagnostics PRIVATE embednotary::embednotary embednotary_warnings)

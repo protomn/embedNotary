@@ -16,7 +16,7 @@
 #include "../status.hpp"
 #include "../time_source.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// single basic run
 /// owns the storage and a thread-safe recorder over it
 /// created on the heap
@@ -63,4 +63,4 @@ private:
     std::vector<Event> storage_;
     RecorderType recorder_;
 };
-}  // namespace runclock
+}  // namespace embednotary

@@ -13,8 +13,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
-from runclock import _core
-from runclock._record import EventRow, Evidence, is_identifier, write_record
+from embednotary import _core
+from embednotary._record import EventRow, Evidence, is_identifier, write_record
 
 
 class Run:
@@ -134,7 +134,7 @@ class Run:
 
     def __repr__(self) -> str:
         state = "closed" if self.closed else ("finished" if self.finished else "open")
-        return f"<runclock.Run {self.run_id} {state}>"
+        return f"<embednotary.Run {self.run_id} {state}>"
 
 
 def _checked_id(value: str, name: str) -> str:

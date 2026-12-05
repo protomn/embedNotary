@@ -8,13 +8,13 @@ import threading
 
 import pytest
 
-from runclock import BufferFullError, InvalidStateError, _core
+from embednotary import BufferFullError, InvalidStateError, _core
 
 FREE_THREADED = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
 
 
 @pytest.mark.skipif(not FREE_THREADED, reason="free-threaded interpreters only")
-def test_importing_runclock_keeps_the_gil_disabled():
+def test_importing_embednotary_keeps_the_gil_disabled():
     # A module not declared free-threading safe makes CPython re-enable the
     # GIL on import (with a RuntimeWarning). Ours must not.
     assert not sys._is_gil_enabled()

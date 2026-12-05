@@ -9,7 +9,7 @@
 
 #include "../conversion.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// a fake hardware counter, must outlive every FakeSource,
 /// and hence, the clock that refers to it
 class FakeTimeline {
@@ -39,4 +39,4 @@ public:
 private:
     const FakeTimeline* timeline_;
 };
-}  // namespace runclock
+}  // namespace embednotary

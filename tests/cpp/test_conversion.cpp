@@ -5,11 +5,11 @@
 #include <expected>
 #include <limits>
 
-#include "runclock/conversion.hpp"
+#include "embednotary/conversion.hpp"
 
-using runclock::Status;
-using runclock::TickConverter;
-using runclock::TickPeriod;
+using embednotary::Status;
+using embednotary::TickConverter;
+using embednotary::TickPeriod;
 
 namespace {
 constexpr int64_t kMax = std::numeric_limits<int64_t>::max();

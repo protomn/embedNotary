@@ -3,11 +3,11 @@
 #include <string>
 #include <string_view>
 
-#include "runclock/label.hpp"
+#include "embednotary/label.hpp"
 
-using runclock::is_valid_label;
-using runclock::Label;
-using runclock::Status;
+using embednotary::is_valid_label;
+using embednotary::Label;
+using embednotary::Status;
 
 static_assert(is_valid_label("bench_sim"));
 static_assert(!is_valid_label(""));

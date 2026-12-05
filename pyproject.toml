@@ -3,7 +3,7 @@ requires = ["scikit-build-core>=0.11", "nanobind>=2.9"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "runclock"
+name = "embednotary"
 version = "0.1.0"
 description = "Monotonic run clock and event recorder for bench timing tests"
 readme = "README.md"
@@ -21,15 +21,15 @@ test = ["pytest>=8"]
 minimum-version = "build-system.requires"
 cmake.version = ">=3.25"
 build-dir = "build-python/{wheel_tag}"
-wheel.packages = ["python/runclock"]
+wheel.packages = ["python/embednotary"]
 wheel.py-api = "cp312"
 
 [tool.scikit-build.cmake.define]
-RUNCLOCK_BUILD_PYTHON = "ON"
-RUNCLOCK_BUILD_TESTS = "OFF"
-RUNCLOCK_BUILD_TOOLS = "OFF"
+EMBEDNOTARY_BUILD_PYTHON = "ON"
+EMBEDNOTARY_BUILD_TESTS = "OFF"
+EMBEDNOTARY_BUILD_TOOLS = "OFF"
 
-RUNCLOCK_WARNINGS_AS_ERRORS = "OFF"
+EMBEDNOTARY_WARNINGS_AS_ERRORS = "OFF"
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
@@ -61,7 +61,7 @@ environment = { CXX = "g++-12" }
 line-length = 100
 target-version = "py312"
 src = ["python", "tests/python"]
-extend-exclude = ["python/runclock/_core"]
+extend-exclude = ["python/embednotary/_core"]
 
 [tool.ruff.lint]
 select = [
@@ -81,12 +81,12 @@ select = [
 "tests/**" = ["PT011", "PT018", "SIM117"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["runclock"]
+known-first-party = ["embednotary"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["python/runclock"]
+files = ["python/embednotary"]
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 
@@ -96,13 +96,13 @@ ignore-words-list = "caf"
 
 [tool.coverage.run]
 # measures the installed package
-source_pkgs = ["runclock"]
+source_pkgs = ["embednotary"]
 branch = true
 parallel = true
 relative_files = true
 
 [tool.coverage.paths]
-runclock = ["python/runclock", "*/site-packages/runclock"]
+embednotary = ["python/embednotary", "*/site-packages/embednotary"]
 
 [tool.coverage.report]
 show_missing = true

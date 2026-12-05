@@ -19,24 +19,24 @@
 #include <utility>
 #include <vector>
 
-#include "runclock/backends/fake.hpp"
-#include "runclock/backends/steady.hpp"
-#include "runclock/desktop/run.hpp"
-#include "runclock/status.hpp"
+#include "embednotary/backends/fake.hpp"
+#include "embednotary/backends/steady.hpp"
+#include "embednotary/desktop/run.hpp"
+#include "embednotary/status.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
 
 namespace {
-using runclock::BasicRun;
-using runclock::FakeSource;
-using runclock::FakeTimeline;
-using runclock::Status;
-using runclock::SteadySource;
-using runclock::TickPeriod;
-using runclock::TimeSource;
+using embednotary::BasicRun;
+using embednotary::FakeSource;
+using embednotary::FakeTimeline;
+using embednotary::Status;
+using embednotary::SteadySource;
+using embednotary::TickPeriod;
+using embednotary::TimeSource;
 
-struct RunClockError : std::runtime_error {
+struct EmbedNotaryError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 struct InvalidStateError : std::runtime_error {
@@ -53,7 +53,7 @@ struct ClockError : std::runtime_error {
 [[noreturn]] void raise(Status status, std::string_view context) {
     std::string message{context};
     message += ": ";
-    message += runclock::to_string(status);
+    message += embednotary::to_string(status);
     switch (status) {
         case Status::invalid_argument:   throw std::invalid_argument(message);
         case Status::invalid_state:      throw InvalidStateError(message);
@@ -65,7 +65,7 @@ struct ClockError : std::runtime_error {
         case Status::internal_error:     break;
     }
 
-    throw RunClockError(message);
+    throw EmbedNotaryError(message);
 }
 
 template <class T>
@@ -221,7 +221,7 @@ NB_MODULE(_core, m) {
     m.doc() = "Native run clock and event recorder.";
 
     // NOLINTBEGIN(bugprone-unused-raii,bugprone-throw-keyword-missing)
-    const auto base = nb::exception<RunClockError>(m, "RunClockError");
+    const auto base = nb::exception<EmbedNotaryError>(m, "EmbedNotaryError");
     nb::exception<InvalidStateError>(m, "InvalidStateError", base);
     nb::exception<BufferFullError>(m, "BufferFullError", base);
     nb::exception<ClockError>(m, "ClockError", base);

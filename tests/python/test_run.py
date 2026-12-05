@@ -1,5 +1,5 @@
 """
-testing runclock.Run, export, and reader
+testing embednotary.Run, export, and reader
 """
 
 import csv
@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from runclock import BufferFullError, InvalidRecordError, InvalidStateError, Run, load_run
-from runclock.testing import FakeRun
+from embednotary import BufferFullError, InvalidRecordError, InvalidStateError, Run, load_run
+from embednotary.testing import FakeRun
 
 MS = 1_000_000
 

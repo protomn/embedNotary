@@ -9,9 +9,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from runclock._record import InvalidRecordError, load_run
-from runclock.analysis import InvalidMeasurementError, format_ms, interval_ns
-from runclock.testing import FakeRun
+from embednotary._record import InvalidRecordError, load_run
+from embednotary.analysis import InvalidMeasurementError, format_ms, interval_ns
+from embednotary.testing import FakeRun
 
 MS = 1_000_000
 SOURCE = "bench_sim"
@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         "out_dir", nargs="?", type=Path, help="new directory for the record (default: a temp dir)"
     )
     args = parser.parse_args(argv)
-    out_dir = args.out_dir or Path(tempfile.mkdtemp(prefix="runclock-demo-")) / "demo-001"
+    out_dir = args.out_dir or Path(tempfile.mkdtemp(prefix="embednotary-demo-")) / "demo-001"
 
     try:
         traction, brake = run_demo(out_dir)

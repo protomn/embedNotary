@@ -7,7 +7,7 @@
 
 #include "status.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// Elapsed time on a run's timeline, in int nanoseconds from the origin
 using Nanoseconds = int64_t;
 
@@ -90,4 +90,4 @@ private:
     int64_t ns_num_;
     int64_t ns_den_;
 };
-}  // namespace runclock
+}  // namespace embednotary

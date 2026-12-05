@@ -48,8 +48,8 @@ jobs:
       - name: Build with libFuzzer, ASan and UBSan
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-                -DRUNCLOCK_BUILD_FUZZERS=ON -DRUNCLOCK_BUILD_TESTS=OFF -DRUNCLOCK_BUILD_TOOLS=OFF \
-                -DRUNCLOCK_SANITIZE=address,undefined
+                -DEMBEDNOTARY_BUILD_FUZZERS=ON -DEMBEDNOTARY_BUILD_TESTS=OFF -DEMBEDNOTARY_BUILD_TOOLS=OFF \
+                -DEMBEDNOTARY_SANITIZE=address,undefined
           cmake --build build --target "$TARGET"
       - name: Replay saved regression inputs
         run: ctest --test-dir build -R "^${TARGET}_regressions$" --output-on-failure
@@ -113,13 +113,13 @@ jobs:
       - name: Build (Debug; GCC gives the fuzz targets the replay driver)
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-                -DRUNCLOCK_BUILD_FUZZERS=ON -DRUNCLOCK_BUILD_TOOLS=OFF
+                -DEMBEDNOTARY_BUILD_FUZZERS=ON -DEMBEDNOTARY_BUILD_TOOLS=OFF
           cmake --build build
       - name: Native tests and fuzz corpora under memcheck
         run: |
           memcheck=(valgrind --quiet --error-exitcode=1 --track-origins=yes
                     --leak-check=full --errors-for-leak-kinds=definite,indirect)
-          "${memcheck[@]}" build/tests/cpp/runclock_tests
+          "${memcheck[@]}" build/tests/cpp/embednotary_tests
           for target in fuzz_label fuzz_conversion fuzz_recorder; do
             mkdir -p "corpus/$target"
             "${memcheck[@]}" "build/fuzz/$target" "fuzz/regressions/$target" "corpus/$target"

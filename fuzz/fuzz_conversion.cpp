@@ -4,19 +4,19 @@
 #include <cstdint>
 #include <numeric>
 
+#include "embednotary/conversion.hpp"
+#include "embednotary/status.hpp"
 #include "fuzz_support.hpp"
-#include "runclock/conversion.hpp"
-#include "runclock/status.hpp"
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-    using runclock::Status;
-    using runclock::fuzz::check;
+    using embednotary::Status;
+    using embednotary::fuzz::check;
 
-    runclock::fuzz::FuzzInput input(data, size);
+    embednotary::fuzz::FuzzInput input(data, size);
     const auto num = input.take<int64_t>();
     const auto den = input.take<int64_t>();
 
-    const auto converter = runclock::TickConverter::make({num, den});
+    const auto converter = embednotary::TickConverter::make({num, den});
     if (num <= 0 || den <= 0) {
         check(!converter && converter.error() == Status::invalid_argument);
         return 0;
@@ -27,7 +27,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
 
     const int64_t g = std::gcd(num, den);
-    check(converter->period() == runclock::TickPeriod{num / g, den / g});
+    check(converter->period() == embednotary::TickPeriod{num / g, den / g});
 
     while (!input.empty()) {
         const auto ticks = input.take<int64_t>();
@@ -37,7 +37,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             continue;
         }
 
-        const auto expected = runclock::fuzz::reference_to_ns(num, den, ticks);
+        const auto expected = embednotary::fuzz::reference_to_ns(num, den, ticks);
         if (expected) {
             check(ns.has_value() && *ns == *expected);
         } else {

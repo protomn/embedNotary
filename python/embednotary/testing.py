@@ -9,9 +9,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from runclock import _core
-from runclock._record import Evidence
-from runclock._run import Run
+from embednotary import _core
+from embednotary._record import Evidence
+from embednotary._run import Run
 
 
 class FakeRun(Run):

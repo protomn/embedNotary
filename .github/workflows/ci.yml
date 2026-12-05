@@ -122,9 +122,9 @@ jobs:
       - name: Clock diagnostics
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
-            "build/tools/$BUILD_TYPE/runclock_diagnostics.exe"
+            "build/tools/$BUILD_TYPE/embednotary_diagnostics.exe"
           else
-            build/tools/runclock_diagnostics
+            build/tools/embednotary_diagnostics
           fi
 
   python:
@@ -176,7 +176,7 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
       - run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-          -DRUNCLOCK_SANITIZE="$SANITIZER" -DRUNCLOCK_BUILD_TOOLS=OFF
+          -DEMBEDNOTARY_SANITIZE="$SANITIZER" -DEMBEDNOTARY_BUILD_TOOLS=OFF
       - run: cmake --build build
       - name: Test (three times; races show up intermittently)
         run: ctest --test-dir build --repeat until-fail:3
@@ -202,7 +202,7 @@ jobs:
       - name: C++ coverage
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-                -DRUNCLOCK_COVERAGE=ON -DRUNCLOCK_BUILD_TOOLS=OFF
+                -DEMBEDNOTARY_COVERAGE=ON -DEMBEDNOTARY_BUILD_TOOLS=OFF
           cmake --build build
           ctest --test-dir build
           gcovr --gcov-executable gcov-15 --object-directory build --xml coverage-cpp.xml --xml-pretty
@@ -271,8 +271,8 @@ jobs:
       - name: Build with libFuzzer, ASan and UBSan
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-                -DRUNCLOCK_BUILD_FUZZERS=ON -DRUNCLOCK_BUILD_TESTS=OFF -DRUNCLOCK_BUILD_TOOLS=OFF \
-                -DRUNCLOCK_SANITIZE=address,undefined
+                -DEMBEDNOTARY_BUILD_FUZZERS=ON -DEMBEDNOTARY_BUILD_TESTS=OFF -DEMBEDNOTARY_BUILD_TOOLS=OFF \
+                -DEMBEDNOTARY_SANITIZE=address,undefined
           cmake --build build --target "$TARGET"
       - name: Replay saved regression inputs
         run: ctest --test-dir build -R "^${TARGET}_regressions$" --output-on-failure

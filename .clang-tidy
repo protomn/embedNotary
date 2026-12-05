@@ -34,7 +34,7 @@ Checks: >
   readability-simplify-boolean-expr,
   readability-static-accessed-through-instance
 WarningsAsErrors: ''
-HeaderFilterRegex: '/(include/runclock|src/bindings|tools|tests/cpp|fuzz)'
+HeaderFilterRegex: '/(include/embednotary|src/bindings|tools|tests/cpp|fuzz)'
 ExcludeHeaderFilterRegex: '/_deps/'
 FormatStyle: file
 CheckOptions:

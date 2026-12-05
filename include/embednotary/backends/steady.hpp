@@ -10,7 +10,7 @@
 
 #include "../conversion.hpp"
 
-namespace runclock {
+namespace embednotary {
 struct SteadySource {
     using clock = std::chrono::steady_clock;
 
@@ -29,4 +29,4 @@ struct SteadySource {
         return {static_cast<int64_t>(clock::period::num), static_cast<int64_t>(clock::period::den)};
     }
 };
-}  // namespace runclock
+}  // namespace embednotary

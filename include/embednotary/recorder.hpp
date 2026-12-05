@@ -15,7 +15,7 @@
 #include "status.hpp"
 #include "time_source.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// result of a finished reading
 struct Snapshot {
     std::span<const Event> events;  /// order events[i].seq == i + 1
@@ -113,4 +113,4 @@ private:
     uint64_t dropped_{};
     bool finished_{false};
 };
-}  // namespace runclock
+}  // namespace embednotary

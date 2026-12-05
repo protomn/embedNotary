@@ -5,7 +5,7 @@
 #include "conversion.hpp"
 #include "label.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// one accepted observation
 /// seq starts at 1 and gives the order in which the recorder accepts events
 /// no sub-tick information is stored
@@ -15,4 +15,4 @@ struct Event {
     Label source;
     Label event;
 };
-}  // namespace runclock
+}  // namespace embednotary

@@ -1,11 +1,11 @@
 import pytest
 
-from runclock import _core
-from runclock._core import (
+from embednotary import _core
+from embednotary._core import (
     BufferFullError,
     ClockError,
+    EmbedNotaryError,
     InvalidStateError,
-    RunClockError,
 )
 
 FakeRun = _core.testing.FakeRun
@@ -14,7 +14,7 @@ MS = 1_000_000
 
 def test_exceptions_share_a_base():
     for exc in (InvalidStateError, BufferFullError, ClockError):
-        assert issubclass(exc, RunClockError)
+        assert issubclass(exc, EmbedNotaryError)
 
 
 def test_steady_run_records_and_snapshots():

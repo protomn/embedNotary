@@ -1,6 +1,6 @@
 #pragma once
 
-namespace runclock {
+namespace embednotary {
 /// anything with lock()/unlock()
 /// std::mutex on a desktop, RTOS mutex/critical-section guard on an MCU
 template <class L>
@@ -30,4 +30,4 @@ public:
 private:
     L& lock_;
 };
-}  // namespace runclock
+}  // namespace embednotary

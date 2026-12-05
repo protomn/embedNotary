@@ -6,19 +6,19 @@
 #include <string_view>
 #include <vector>
 
+#include "embednotary/backends/fake.hpp"
+#include "embednotary/event.hpp"
+#include "embednotary/label.hpp"
+#include "embednotary/lock.hpp"
+#include "embednotary/recorder.hpp"
+#include "embednotary/run_clock.hpp"
+#include "embednotary/status.hpp"
 #include "fuzz_support.hpp"
-#include "runclock/backends/fake.hpp"
-#include "runclock/event.hpp"
-#include "runclock/label.hpp"
-#include "runclock/lock.hpp"
-#include "runclock/recorder.hpp"
-#include "runclock/run_clock.hpp"
-#include "runclock/status.hpp"
 
 namespace {
-using runclock::Nanoseconds;
-using runclock::Status;
-using runclock::fuzz::check;
+using embednotary::Nanoseconds;
+using embednotary::Status;
+using embednotary::fuzz::check;
 
 constexpr size_t kMaxCapacity{32};
 constexpr size_t kMaxOperations{512};
@@ -45,14 +45,14 @@ struct Model {
         if (ticks < origin) return std::unexpected(Status::clock_fault);
         if (origin < 0 && ticks > std::numeric_limits<int64_t>::max() + origin)
             return std::unexpected(Status::out_of_range);
-        const auto ns = runclock::fuzz::reference_to_ns(num, den, ticks - origin);
+        const auto ns = embednotary::fuzz::reference_to_ns(num, den, ticks - origin);
         if (!ns) return std::unexpected(Status::out_of_range);
         return *ns;
     }
 
     std::expected<Nanoseconds, Status> mark(std::string_view source, std::string_view event) {
-        if (!runclock::fuzz::reference_is_label(source) ||
-            !runclock::fuzz::reference_is_label(event))
+        if (!embednotary::fuzz::reference_is_label(source) ||
+            !embednotary::fuzz::reference_is_label(event))
             return std::unexpected(Status::invalid_argument);
         if (finished) return std::unexpected(Status::invalid_state);
 
@@ -72,7 +72,7 @@ struct Model {
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-    runclock::fuzz::FuzzInput input(data, size);
+    embednotary::fuzz::FuzzInput input(data, size);
 
     // small periods, so most inputs get past TickConverter::make
     const int64_t num = int64_t{input.take<uint16_t>()} + 1;
@@ -80,15 +80,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     const auto capacity = static_cast<size_t>(input.take<uint8_t>()) % (kMaxCapacity + 1);
     const auto start = input.take<int64_t>();
 
-    runclock::FakeTimeline timeline({num, den}, start);
-    auto clock = runclock::RunClock<runclock::FakeSource>::create(runclock::FakeSource{timeline});
+    embednotary::FakeTimeline timeline({num, den}, start);
+    auto clock =
+        embednotary::RunClock<embednotary::FakeSource>::create(embednotary::FakeSource{timeline});
     if (!clock) {
         check(clock.error() == Status::out_of_range);
         return 0;
     }
 
-    std::vector<runclock::Event> storage(capacity);
-    runclock::Recorder<runclock::FakeSource, runclock::NullLock> recorder(*clock, storage);
+    std::vector<embednotary::Event> storage(capacity);
+    embednotary::Recorder<embednotary::FakeSource, embednotary::NullLock> recorder(*clock, storage);
     Model model{num, den, start, start, capacity, {}};
 
     for (size_t step{}; step < kMaxOperations && !input.empty(); ++step) {

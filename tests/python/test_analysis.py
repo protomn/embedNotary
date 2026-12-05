@@ -1,8 +1,8 @@
 import pytest
 
-from runclock import InvalidMeasurementError, format_ms, interval_ns, load_run
-from runclock.demo import main, run_demo
-from runclock.testing import FakeRun
+from embednotary import InvalidMeasurementError, format_ms, interval_ns, load_run
+from embednotary.demo import main, run_demo
+from embednotary.testing import FakeRun
 
 MS = 1_000_000
 LINK_LOST = ("bench_sim", "remote_link_lost")

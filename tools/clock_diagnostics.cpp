@@ -7,8 +7,8 @@
 #include <string>
 #include <utility>
 
-#include "runclock/backends/steady.hpp"
-#include "runclock/run_clock.hpp"
+#include "embednotary/backends/steady.hpp"
+#include "embednotary/run_clock.hpp"
 
 namespace {
 /// std::format to maintain compatibility with GCC 13
@@ -23,9 +23,9 @@ void println(std::FILE* out, std::format_string<Args...> fmt, Args&&... args) {
 // an exception that escapes here must end the tool.
 // NOLINTNEXTLINE(bugprone-exception-escape)
 int main() {
-    using runclock::RunClock;
-    using runclock::SteadySource;
-    using runclock::to_string;
+    using embednotary::RunClock;
+    using embednotary::SteadySource;
+    using embednotary::to_string;
 
     const auto clock = RunClock<SteadySource>::create();
 

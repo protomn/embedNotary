@@ -12,7 +12,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace runclock::fuzz {
+namespace embednotary::fuzz {
 /// failed property must crash, libFuzzer then saves the input
 inline void check(bool condition) noexcept {
     if (!condition) std::abort();
@@ -81,4 +81,4 @@ inline std::optional<int64_t> reference_to_ns(int64_t num, int64_t den, int64_t 
     if (total > kLimit) return std::nullopt;
     return static_cast<int64_t>(total);
 }
-}  // namespace runclock::fuzz
+}  // namespace embednotary::fuzz

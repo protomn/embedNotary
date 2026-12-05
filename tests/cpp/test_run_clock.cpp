@@ -5,20 +5,20 @@
 #include <limits>
 #include <string_view>
 
-#include "runclock/backends/fake.hpp"
-#include "runclock/backends/steady.hpp"
-#include "runclock/conversion.hpp"
-#include "runclock/run_clock.hpp"
-#include "runclock/status.hpp"
-#include "runclock/time_source.hpp"
+#include "embednotary/backends/fake.hpp"
+#include "embednotary/backends/steady.hpp"
+#include "embednotary/conversion.hpp"
+#include "embednotary/run_clock.hpp"
+#include "embednotary/status.hpp"
+#include "embednotary/time_source.hpp"
 
-using runclock::FakeSource;
-using runclock::FakeTimeline;
-using runclock::RunClock;
-using runclock::Status;
-using runclock::SteadySource;
-using runclock::TickPeriod;
-using runclock::TimeSource;
+using embednotary::FakeSource;
+using embednotary::FakeTimeline;
+using embednotary::RunClock;
+using embednotary::Status;
+using embednotary::SteadySource;
+using embednotary::TickPeriod;
+using embednotary::TimeSource;
 
 namespace {
 constexpr int64_t kMin = std::numeric_limits<int64_t>::min();

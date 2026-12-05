@@ -4,7 +4,7 @@ interval measurements
 
 from __future__ import annotations
 
-from runclock._record import EventRow, RunRecord
+from embednotary._record import EventRow, RunRecord
 
 
 class InvalidMeasurementError(ValueError):

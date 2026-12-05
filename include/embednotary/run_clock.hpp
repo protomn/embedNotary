@@ -9,7 +9,7 @@
 #include "status.hpp"
 #include "time_source.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// singular monotonic timeline with origin captured at creation
 /// template to choose backend at compile time
 template <TimeSource Source>
@@ -59,4 +59,4 @@ private:
     TickConverter converter_;
     int64_t origin_;
 };
-}  // namespace runclock
+}  // namespace embednotary

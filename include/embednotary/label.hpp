@@ -7,7 +7,7 @@
 
 #include "status.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// labels are short machine identifiers, starting with a letter or a digit
 inline constexpr size_t kMaxLabelLength{63};
 
@@ -64,4 +64,4 @@ public:
 private:
     std::array<char, kMaxLabelLength + 1> chars_{};
 };
-}  // namespace runclock
+}  // namespace embednotary

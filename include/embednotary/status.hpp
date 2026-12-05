@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace runclock {
+namespace embednotary {
 // Standard numeric values part of the public contract: Python, logs, and any
 // future C or MCU consumer see them. Append new codes, DO NOT RENUMBER!
 enum class Status : std::uint32_t {
@@ -32,4 +32,4 @@ constexpr std::string_view to_string(Status s) noexcept {
 
     return "unknown";
 }
-}  // namespace runclock
+}  // namespace embednotary

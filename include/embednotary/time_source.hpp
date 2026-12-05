@@ -7,7 +7,7 @@
 
 #include "conversion.hpp"
 
-namespace runclock {
+namespace embednotary {
 /// new platform must only provide a time source
 /// implementation:
 /// now_ticks() returns a raw counter reading as int64_t. Readings are
@@ -27,4 +27,4 @@ concept TimeSource = std::is_nothrow_copy_constructible_v<S> &&
                          { source.period() } noexcept -> std::same_as<TickPeriod>;
                          { S::backend_name } -> std::convertible_to<std::string_view>;
                      };
-}  // namespace runclock
+}  // namespace embednotary

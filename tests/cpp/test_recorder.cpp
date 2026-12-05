@@ -11,15 +11,15 @@
 #include <utility>
 #include <vector>
 
-#include "runclock/backends/fake.hpp"
-#include "runclock/recorder.hpp"
+#include "embednotary/backends/fake.hpp"
+#include "embednotary/recorder.hpp"
 
-using runclock::Event;
-using runclock::FakeSource;
-using runclock::FakeTimeline;
-using runclock::Recorder;
-using runclock::RunClock;
-using runclock::Status;
+using embednotary::Event;
+using embednotary::FakeSource;
+using embednotary::FakeTimeline;
+using embednotary::Recorder;
+using embednotary::RunClock;
+using embednotary::Status;
 
 namespace {
 using FakeRecorder = Recorder<FakeSource, std::mutex>;

@@ -1,18 +1,18 @@
 """Native run clock and event recorder."""
 
-from runclock._core import testing as testing
+from embednotary._core import testing as testing
 
 
-class RunClockError(Exception):
+class EmbedNotaryError(Exception):
     pass
 
-class InvalidStateError(RunClockError):
+class InvalidStateError(EmbedNotaryError):
     pass
 
-class BufferFullError(RunClockError):
+class BufferFullError(EmbedNotaryError):
     pass
 
-class ClockError(RunClockError):
+class ClockError(EmbedNotaryError):
     pass
 
 class Run:
