@@ -77,7 +77,7 @@ def test_export_matches_the_design_doc_example(tmp_path):
         "demo-001,demo-clock-001,345000000,3,bench_sim,brake_applied",
     ]
     meta = json.loads((out / "run.json").read_text(encoding="utf-8"))
-    assert meta["schema_version"] == 1
+    assert meta["schema_version"] == 2
     assert meta["clock_backend"] == "fake"
     assert meta["tick_period_s"] == {"num": 1, "den": 1_000_000_000}
     assert (meta["accepted"], meta["dropped"], meta["capture_complete"]) == (3, 0, True)
@@ -188,7 +188,7 @@ def test_spreadsheet_mangled_timestamp_is_rejected(record_dir):
 def test_unknown_schema_version_is_rejected(record_dir):
     path = record_dir / "run.json"
     meta = json.loads(path.read_text(encoding="utf-8"))
-    meta["schema_version"] = 2
+    meta["schema_version"] = 3
     path.write_text(json.dumps(meta), encoding="utf-8")
     with pytest.raises(InvalidRecordError, match="schema_version"):
         load_run(record_dir)

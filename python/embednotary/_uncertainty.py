@@ -8,7 +8,8 @@ None -> no bound could be established
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Literal, get_args
 
 Basis = Literal[
@@ -43,8 +44,17 @@ def _check_int(value: object, name: str, *, minimum: int = 0) -> int:
     return value
 
 
-def _check_basis(basis: str, allowed: frozenset[str], name: str) -> None:
-    if basis not in allowed:
+def _check_optional_int(value: object, name: str, *, minimum: int = 0) -> int | None:
+    return None if value is None else _check_int(value, name, minimum=minimum)
+
+
+def _check_text(value: object, name: str) -> None:
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a string, got {value!r}")
+
+
+def _check_basis(basis: object, allowed: frozenset[str], name: str) -> None:
+    if not isinstance(basis, str) or basis not in allowed:
         raise ValueError(f"{name} basis must be one of {sorted(allowed)}, got {basis!r}")
 
 
@@ -62,6 +72,7 @@ class Resolution:
     def __post_init__(self) -> None:
         _check_int(self.value_ns, "resolution", minimum=1)
         _check_basis(self.basis, frozenset({"derived", "observed_min_step"}), "resolution")
+        _check_optional_int(self.samples, "resolution samples", minimum=1)
 
     @classmethod
     def from_period(cls, period: tuple[int, int]) -> Resolution:
@@ -103,12 +114,15 @@ class ReadCost:
     def __post_init__(self) -> None:
         _check_int(self.max_ns, "read cost max")
         _check_basis(self.basis, frozenset({"exact", "observed_max"}), "read cost")
+        _check_optional_int(self.samples, "read cost samples", minimum=1)
 
-        if self.median_ns is not None and self.p99_ns is not None:
-            median = _check_int(self.median_ns, "read cost median")
-            p99 = _check_int(self.p99_ns, "read cost p99")
-            if not median <= p99 <= self.max_ns:
-                raise ValueError("read cost must satisfy median <= p99 <= max")
+        median = _check_optional_int(self.median_ns, "read cost median")
+        p99 = _check_optional_int(self.p99_ns, "read cost p99")
+
+        if (median is None) != (p99 is None):
+            raise ValueError("read cost median and p99 must be given together")
+        if median is not None and p99 is not None and not median <= p99 <= self.max_ns:
+            raise ValueError("read cost must satisfy median <= p99 <= max")
 
 
 @dataclass(frozen=True)
@@ -129,6 +143,7 @@ class Drift:
         _check_basis(
             self.basis, frozenset({"exact", "declared", "measured", "backend_default"}), "drift"
         )
+        _check_text(self.note, "drift note")
 
     def widening_ns(self, span_ns: int) -> int:
         """
@@ -156,11 +171,15 @@ class Latency:
             raise ValueError(f"Latency min {self.min_ns} exceeds max {self.max_ns}")
         _check_basis(self.basis, frozenset({"exact", "declared", "observed_max"}), "latency")
 
+        _check_text(self.note, "latency note")
+
 
 # used when run declares no drift
 DEFAULT_DRIFT: dict[str, Drift] = {
     "fake": Drift(0, "exact", "simulated time"),
-    "steady": Drift(600_000, "backend_default", "NTP slew limit 500 ppm + oscillator 100 ppm"),
+    "std::chrono::steady_clock": Drift(
+        600_000, "backend_default", "NTP slew limit 500 ppm + oscillator 100 ppm"
+    ),
 }
 
 
@@ -264,3 +283,15 @@ def interval_bounds(
     low = None if None in below else nominal - sum(b for b in below if b is not None)
     high = None if None in above else nominal + sum(a for a in above if a is not None)
     return Bounds(nominal, low, high, tuple(terms))
+
+
+@dataclass(frozen=True)
+class Uncertainty:
+    """
+    error terms from a run, stored in run.json
+    """
+
+    resolution: Resolution | None = None
+    read_cost: ReadCost | None = None
+    drift: Drift | None = None
+    latency: Mapping[str, Latency] = field(default_factory=dict)

@@ -12,11 +12,14 @@ from typing import Any
 from embednotary import _core
 from embednotary._record import Evidence
 from embednotary._run import Run
+from embednotary._uncertainty import ReadCost, Resolution
 
 
 class FakeRun(Run):
     """
     a Run whose clock moves only when the caller moves it
+
+    no probe: step is the nominal period and a mark costs no simulated time
     """
 
     def __init__(
@@ -26,7 +29,13 @@ class FakeRun(Run):
         run_id: str | None = None,
         clock_id: str | None = None,
     ) -> None:
-        super().__init__(native, run_id=run_id, clock_id=clock_id)
+        super().__init__(
+            native,
+            run_id=run_id,
+            clock_id=clock_id,
+            resolution=Resolution.from_period(native.period),
+            read_cost=ReadCost(0, "exact"),
+        )
         self._fake = native
 
     @classmethod
@@ -38,7 +47,11 @@ class FakeRun(Run):
         start_ticks: int = 0,
         run_id: str | None = None,
         clock_id: str | None = None,
+        probe_samples: int = 0,
     ) -> FakeRun:
+        if probe_samples != 0:
+            raise ValueError("a fake clock is not probed: probe_samples must be 0")
+
         native = _core.testing.FakeRun(capacity, period[0], period[1], start_ticks)
         return cls(native, run_id=run_id, clock_id=clock_id)
 

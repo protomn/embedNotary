@@ -14,7 +14,16 @@ from types import TracebackType
 from typing import Any, Self
 
 from embednotary import _core
+from embednotary._probe import DEFAULT_SAMPLES, probe_native
 from embednotary._record import EventRow, Evidence, is_identifier, write_record
+from embednotary._uncertainty import (
+    DEFAULT_DRIFT,
+    Drift,
+    Latency,
+    ReadCost,
+    Resolution,
+    Uncertainty,
+)
 
 
 class Run:
@@ -30,6 +39,8 @@ class Run:
         *,
         run_id: str | None = None,
         clock_id: str | None = None,
+        resolution: Resolution | None = None,
+        read_cost: ReadCost | None = None,
     ) -> None:
         self._native = native
         self._run_id = _checked_id(run_id, "run_id") if run_id else f"run-{uuid.uuid4()}"
@@ -38,14 +49,32 @@ class Run:
         # all timing uses the monotonic clock
         self._started_utc = datetime.now(UTC).isoformat(timespec="seconds")
 
+        # None: unknown
+        self._resolution = resolution
+        self._read_cost = read_cost
+        self._drift = DEFAULT_DRIFT.get(native.backend)
+        self._latency: dict[str, Latency] = {}
+
     @classmethod
     def create(
-        cls, capacity: int = 128, *, run_id: str | None = None, clock_id: str | None = None
+        cls,
+        capacity: int = 128,
+        *,
+        run_id: str | None = None,
+        clock_id: str | None = None,
+        probe_samples: int = DEFAULT_SAMPLES,
     ) -> Run:
         """
         Start a run on the desktop clock.
         """
-        return cls(_core.Run(capacity), run_id=run_id, clock_id=clock_id)
+        probed = probe_native(_core.Run, probe_samples)
+        return cls(
+            _core.Run(capacity),
+            run_id=run_id,
+            clock_id=clock_id,
+            resolution=probed.resolution,
+            read_cost=probed.read_cost,
+        )
 
     @property
     def run_id(self) -> str:
@@ -78,6 +107,26 @@ class Run:
     @property
     def closed(self) -> bool:
         return self._native.closed
+
+    @property
+    def uncertainty(self) -> Uncertainty:
+        return Uncertainty(self._resolution, self._read_cost, self._drift, dict(self._latency))
+
+    def declare_latency(self, source: str, *, min_ns: int = 0, max_ns: int, note: str = "") -> None:
+        """
+        events from source are marked between min_ns and max_ns after they happen
+        """
+        if not is_identifier(source):
+            raise ValueError(f"invalid source label {source!r}")
+        if source in self._latency:
+            raise ValueError(f"latency for {source!r} is already declared")
+        self._latency[source] = Latency(min_ns, max_ns, "declared", note)
+
+    def declare_drift(self, *, ppb: int, note: str = "") -> None:
+        """
+        replaces backend default clock error
+        """
+        self._drift = Drift(ppb, "declared", note)
 
     def now_ns(self) -> int:
         return self._native.now_ns()
@@ -116,6 +165,7 @@ class Run:
             evidence=evidence,
             started_utc=self._started_utc,
             context=context,
+            uncertainty=self.uncertainty,
         )
 
     def close(self) -> None:

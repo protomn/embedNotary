@@ -13,7 +13,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, get_args
 
-SCHEMA_VERSION = 1
+from embednotary._uncertainty import Drift, Latency, ReadCost, Resolution, Uncertainty, nominal_ns
+
+SCHEMA_VERSION = 2  # loader also reads version 1
+READABLE_VERSIONS = frozenset({1, 2})
 CSV_COLUMNS = ("run_id", "clock_id", "t_ns", "seq", "source", "event")
 EVENTS_FILE = "events.csv"
 METADATA_FILE = "run.json"
@@ -56,6 +59,9 @@ class RunRecord:
     events: tuple[EventRow, ...]
     started_utc: str | None = None
     context: Mapping[str, Any] = field(default_factory=dict)
+    schema_version: int = SCHEMA_VERSION
+    # version 1 record carries no uncertainty information
+    uncertainty: Uncertainty = field(default_factory=Uncertainty)
 
 
 def is_identifier(text: str) -> bool:
@@ -75,6 +81,7 @@ def write_record(
     evidence: str,
     started_utc: str | None,
     context: Mapping[str, Any] | None,
+    uncertainty: Uncertainty,
 ) -> Path:
     """
     write a record into a new directory
@@ -95,6 +102,7 @@ def write_record(
         "evidence": evidence,
         "started_utc": started_utc,
         "context": dict(context or {}),
+        "uncertainty": _uncertainty_to_json(uncertainty),
     }
 
     metadata_text = json.dumps(metadata, indent=2) + "\n"
@@ -141,8 +149,10 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
         raise InvalidRecordError(f"{metadata_path}: not valid JSON ({exc})") from exc
     if not isinstance(meta, dict):
         raise InvalidRecordError(f"{metadata_path}: expected a JSON object.")
-    if meta.get("schema_version") != SCHEMA_VERSION:
-        raise InvalidRecordError(f"{metadata_path}: unsupported schema_version")
+
+    version = _require(meta, "schema_version", int)
+    if version not in READABLE_VERSIONS:
+        raise InvalidRecordError(f"{metadata_path}: unsupported schema_version {version}")
 
     run_id = _require(meta, "run_id", str)
     clock_id = _require(meta, "clock_id", str)
@@ -166,6 +176,19 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
             f"{events_path}: {len(events)} rows but run.json says {accepted} accepted."
         )
 
+    if version == 1:
+        if "uncertainty" in meta:
+            raise InvalidRecordError(f"{metadata_path}: schema_version 1 has no uncertainty block")
+        uncertainty = Uncertainty()
+    else:
+        try:
+            uncertainty = _uncertainty_from_json(meta.get("uncertainty"))
+            resolution = uncertainty.resolution
+            if resolution is not None and resolution.value_ns < nominal_ns(tick_period):
+                raise ValueError("resolution_ns is finer than the tick period")
+        except ValueError as exc:
+            raise InvalidRecordError(f"{metadata_path}: uncertainty: {exc}") from exc
+
     started = meta.get("started_utc")
     context = meta.get("context") or {}
     return RunRecord(
@@ -181,7 +204,79 @@ def load_run(directory: str | os.PathLike[str]) -> RunRecord:
         events=events,
         started_utc=started if isinstance(started, str) else None,
         context=context if isinstance(context, dict) else {},
+        schema_version=version,
+        uncertainty=uncertainty,
     )
+
+
+def _uncertainty_to_json(u: Uncertainty) -> dict[str, Any]:
+    r, c, d = u.resolution, u.read_cost, u.drift
+    return {
+        "resolution_ns": None
+        if r is None
+        else {"value": r.value_ns, "basis": r.basis, "samples": r.samples},
+        "read_cost_ns": None
+        if c is None
+        else {
+            "max": c.max_ns,
+            "median": c.median_ns,
+            "p99": c.p99_ns,
+            "basis": c.basis,
+            "samples": c.samples,
+        },
+        "drift_ppb": None
+        if d is None
+        else {"bound": d.bound_ppb, "basis": d.basis, "note": d.note},
+        "latency_ns": {
+            source: {"min": lat.min_ns, "max": lat.max_ns, "basis": lat.basis, "note": lat.note}
+            for source, lat in sorted(u.latency.items())
+        },
+    }
+
+
+def _uncertainty_from_json(value: object) -> Uncertainty:
+    block = _exact_keys(
+        value, "uncertainty", "resolution_ns", "read_cost_ns", "drift_ppb", "latency_ns"
+    )
+
+    resolution = None
+    if block["resolution_ns"] is not None:
+        r = _exact_keys(block["resolution_ns"], "resolution_ns", "value", "basis", "samples")
+        resolution = Resolution(r["value"], r["basis"], r["samples"])
+
+    read_cost = None
+    if block["read_cost_ns"] is not None:
+        c = _exact_keys(
+            block["read_cost_ns"], "read_cost_ns", "max", "median", "p99", "basis", "samples"
+        )
+        read_cost = ReadCost(c["max"], c["basis"], c["samples"], c["median"], c["p99"])
+
+    drift = None
+    if block["drift_ppb"] is not None:
+        d = _exact_keys(block["drift_ppb"], "drift_ppb", "bound", "basis", "note")
+        drift = Drift(d["bound"], d["basis"], d["note"])
+
+    table = block["latency_ns"]
+    if not isinstance(table, dict):
+        raise ValueError("latency_ns must be a JSON object")
+
+    latency = {}
+    for source, entry in table.items():
+        if not is_identifier(source):
+            raise ValueError(f"latency_ns: invalid source label {source!r}")
+        e = _exact_keys(entry, f"latency_ns.{source}", "min", "max", "basis", "note")
+        latency[source] = Latency(e["min"], e["max"], e["basis"], e["note"])
+
+    return Uncertainty(resolution, read_cost, drift, latency)
+
+
+def _exact_keys(value: object, name: str, *keys: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} must be a JSON object")
+    if set(value) != set(keys):
+        raise ValueError(f"{name} must have exactly the keys {', '.join(sorted(keys))}")
+
+    return value
 
 
 def _read_events(path: Path, run_id: str, clock_id: str) -> Iterable[EventRow]:
@@ -221,7 +316,7 @@ def _parse_int(text: str, path: Path, line: int, column: str) -> int:
 def _require(mapping: Mapping[str, Any], key: str, kind: type) -> Any:
     value = mapping.get(key)
 
-    # we don't accept bool when int is required, since bool is an int subclass
+    # don't accept bool when int is required, since bool is an int subclass
     if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
         raise InvalidRecordError(f"field {key!r} missing or not {kind.__name__}")
 

@@ -79,7 +79,7 @@ def test_drift_uses_the_slow_clock_divisor():
 def test_default_drifts():
     assert DEFAULT_DRIFT["fake"].bound_ppb == 0
     assert DEFAULT_DRIFT["fake"].basis == "exact"
-    assert DEFAULT_DRIFT["steady"].bound_ppb == 600_000
+    assert DEFAULT_DRIFT["std::chrono::steady_clock"].bound_ppb == 600_000
 
 
 @pytest.mark.parametrize(
