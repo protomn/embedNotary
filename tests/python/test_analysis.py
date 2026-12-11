@@ -21,14 +21,18 @@ def record_from(tmp_path, script, *, scenario_complete=True, capacity=8):
 
 
 def test_demo_reproduces_40_and_245_ms(tmp_path):
-    assert run_demo(tmp_path / "demo") == (40 * MS, 245 * MS)
+    traction, brake = run_demo(tmp_path / "demo")
+    assert (traction.nominal_ns, brake.nominal_ns) == (40 * MS, 245 * MS)
+    # simulated time and zero declared latency leave only quantisation: +-2 ns
+    assert (brake.low_ns, brake.high_ns) == (245 * MS - 2, 245 * MS + 2)
 
 
-def test_demo_cli_prints_exact_milliseconds(tmp_path, capsys):
+def test_demo_cli_prints_bounds_and_a_verdict(tmp_path, capsys):
     assert main([str(tmp_path / "demo")]) == 0
     out = capsys.readouterr().out
-    assert "40.000000 ms" in out
-    assert "245.000000 ms" in out
+    assert "40.000000 ms, worst case [39.999998 ms, 40.000002 ms]" in out
+    assert "245.000000 ms, worst case [244.999998 ms, 245.000002 ms]" in out
+    assert "PASS: high bound 245.000002 ms <= limit 500.000000 ms" in out
 
 
 def test_missing_event_is_invalid(tmp_path):
