@@ -15,7 +15,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "hypothesis>=6.100"]
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
@@ -38,7 +38,7 @@ testpaths = ["tests/python"]
 # cp312 build abi3 wheel, cp314t builds separate free threaded wheel
 build = ["cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*"]
 build-verbosity = 1
-test-requires = ["pytest>=8"]
+test-requires = ["pytest>=8", "hypothesis>=6.100"]
 test-sources = ["tests/python"]
 test-command = "python -m pytest -q -p no:cacheprovider tests/python"
 

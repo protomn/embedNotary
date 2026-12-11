@@ -51,7 +51,7 @@ jobs:
       - name: Build and test from the sdist alone
         run: |
           python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.tar.gz pytest
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.tar.gz pytest hypothesis
           cd "$RUNNER_TEMP"
           tar xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz
           "$RUNNER_TEMP/venv/bin/python" -m pytest -q embednotary-*/tests/python
