@@ -9,12 +9,12 @@ from fractions import Fraction
 import pytest
 
 from embednotary._uncertainty import (
-    DEFAULT_DRIFT,
     Drift,
     Latency,
     ReadCost,
     Resolution,
     ceil_div,
+    default_drift,
     interval_bounds,
     nominal_ns,
 )
@@ -77,9 +77,13 @@ def test_drift_uses_the_slow_clock_divisor():
 
 
 def test_default_drifts():
-    assert DEFAULT_DRIFT["fake"].bound_ppb == 0
-    assert DEFAULT_DRIFT["fake"].basis == "exact"
-    assert DEFAULT_DRIFT["std::chrono::steady_clock"].bound_ppb == 600_000
+    assert default_drift("fake") == Drift(0, "exact", "simulated time")
+    for platform in ["darwin", "win32"]:
+        steady = default_drift("std::chrono::steady_clock", platform)
+        assert (steady.bound_ppb, steady.basis) == (600_000, "backend_default")
+    # CLOCK_MONOTONIC: the time daemon can re-rate it, so no default holds
+    assert default_drift("std::chrono::steady_clock", "linux") is None
+    assert default_drift("some_new_backend", "darwin") is None
 
 
 @pytest.mark.parametrize(

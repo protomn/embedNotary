@@ -14,15 +14,16 @@ from types import TracebackType
 from typing import Any, Self
 
 from embednotary import _core
+from embednotary._calibration import load_calibration
 from embednotary._probe import DEFAULT_SAMPLES, probe_native
 from embednotary._record import EventRow, Evidence, is_identifier, write_record
 from embednotary._uncertainty import (
-    DEFAULT_DRIFT,
     Drift,
     Latency,
     ReadCost,
     Resolution,
     Uncertainty,
+    default_drift,
 )
 
 
@@ -52,7 +53,7 @@ class Run:
         # None: unknown
         self._resolution = resolution
         self._read_cost = read_cost
-        self._drift = DEFAULT_DRIFT.get(native.backend)
+        self._drift = default_drift(native.backend)
         self._latency: dict[str, Latency] = {}
 
     @classmethod
@@ -122,11 +123,24 @@ class Run:
             raise ValueError(f"latency for {source!r} is already declared")
         self._latency[source] = Latency(min_ns, max_ns, "declared", note)
 
-    def declare_drift(self, *, ppb: int, note: str = "") -> None:
+    def declare_drift(
+        self,
+        *,
+        ppb: int | None = None,
+        note: str = "",
+        calibration: str | os.PathLike[str] | None = None,
+    ) -> None:
         """
         replaces backend default clock error
         """
-        self._drift = Drift(ppb, "declared", note)
+        if calibration is not None:
+            if ppb is not None or note:
+                raise ValueError("a calibration replaces ppb and note: give one or the other")
+            self._drift = load_calibration(calibration, backend=self.backend)
+        elif ppb is not None:
+            self._drift = Drift(ppb, "declared", note)
+        else:
+            raise ValueError("give ppb or calibration")
 
     def now_ns(self) -> int:
         return self._native.now_ns()

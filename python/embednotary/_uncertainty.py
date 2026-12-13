@@ -8,6 +8,8 @@ None -> no bound could be established
 
 from __future__ import annotations
 
+import re
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal, get_args
@@ -125,6 +127,32 @@ class ReadCost:
             raise ValueError("read cost must satisfy median <= p99 <= max")
 
 
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class CalibrationRef:
+    """
+    calibration file and what it was measured against
+    """
+
+    reference: str
+    calibrated_utc: str
+    duration_s: int
+    sha256: str
+
+    def __post_init__(self) -> None:
+        _check_text(self.reference, "calibration reference")
+        _check_text(self.calibrated_utc, "calibration time")
+        _check_int(self.duration_s, "calibration duration", minimum=1)
+        _check_text(self.sha256, "calibration sha256")
+
+        if _SHA256.fullmatch(self.sha256) is None:
+            raise ValueError(
+                f"calibration sha256 must be 64 lower case hex digits, got {self.sha256!r}"
+            )
+
+
 @dataclass(frozen=True)
 class Drift:
     """
@@ -134,6 +162,7 @@ class Drift:
     bound_ppb: int
     basis: Basis
     note: str = ""
+    calibration: CalibrationRef | None = None
 
     def __post_init__(self) -> None:
         _check_int(self.bound_ppb, "drift bound")
@@ -174,13 +203,25 @@ class Latency:
         _check_text(self.note, "latency note")
 
 
-# used when run declares no drift
-DEFAULT_DRIFT: dict[str, Drift] = {
-    "fake": Drift(0, "exact", "simulated time"),
-    "std::chrono::steady_clock": Drift(
-        600_000, "backend_default", "NTP slew limit 500 ppm + oscillator 100 ppm"
-    ),
-}
+STEADY_BACKEND = "std::chrono::steady_clock"
+
+# std::chrono::steady_clock reads a counter that nothing on
+# macOS (mach_absolute_time or CLOCK_MONOTONIC_RAW) or
+# Windows (QueryPerformanceCounter). Elsewhere, it is
+# CLOCK_MONOTONIC, whose rate is changed by the time daemon
+# at will, so no default bound holds there
+_UNADJUSTED_STEADY = frozenset({"darwin", "win32"})
+
+
+def default_drift(backend: str, platform: str = sys.platform) -> Drift | None:
+    """
+    drift bound a run gets when it doesn't declare one
+    """
+    if backend == "fake":
+        return Drift(0, "exact", "simulated time")
+    if backend == STEADY_BACKEND and platform in _UNADJUSTED_STEADY:
+        return Drift(600_000, "backend_default", "unadjusted counter, oscillator allowance")
+    return None
 
 
 def nominal_ns(period: tuple[int, int]) -> int:

@@ -9,11 +9,19 @@ import json
 import os
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, get_args
 
-from embednotary._uncertainty import Drift, Latency, ReadCost, Resolution, Uncertainty, nominal_ns
+from embednotary._uncertainty import (
+    CalibrationRef,
+    Drift,
+    Latency,
+    ReadCost,
+    Resolution,
+    Uncertainty,
+    nominal_ns,
+)
 
 SCHEMA_VERSION = 2  # loader also reads version 1
 READABLE_VERSIONS = frozenset({1, 2})
@@ -224,9 +232,7 @@ def _uncertainty_to_json(u: Uncertainty) -> dict[str, Any]:
             "basis": c.basis,
             "samples": c.samples,
         },
-        "drift_ppb": None
-        if d is None
-        else {"bound": d.bound_ppb, "basis": d.basis, "note": d.note},
+        "drift_ppb": None if d is None else _drift_to_json(d),
         "latency_ns": {
             source: {"min": lat.min_ns, "max": lat.max_ns, "basis": lat.basis, "note": lat.note}
             for source, lat in sorted(u.latency.items())
@@ -251,10 +257,7 @@ def _uncertainty_from_json(value: object) -> Uncertainty:
         )
         read_cost = ReadCost(c["max"], c["basis"], c["samples"], c["median"], c["p99"])
 
-    drift = None
-    if block["drift_ppb"] is not None:
-        d = _exact_keys(block["drift_ppb"], "drift_ppb", "bound", "basis", "note")
-        drift = Drift(d["bound"], d["basis"], d["note"])
+    drift = None if block["drift_ppb"] is None else _drift_from_json(block["drift_ppb"])
 
     table = block["latency_ns"]
     if not isinstance(table, dict):
@@ -268,6 +271,42 @@ def _uncertainty_from_json(value: object) -> Uncertainty:
         latency[source] = Latency(e["min"], e["max"], e["basis"], e["note"])
 
     return Uncertainty(resolution, read_cost, drift, latency)
+
+
+def _drift_to_json(d: Drift) -> dict[str, Any]:
+    out: dict[str, Any] = {"bound": d.bound_ppb, "basis": d.basis, "note": d.note}
+    if d.calibration is not None:
+        out["calibration"] = asdict(d.calibration)
+
+    return out
+
+
+def _drift_from_json(value: object) -> Drift:
+    keys = ["bound", "basis", "note"]
+    if isinstance(value, dict) and "calibration" in value:
+        keys.append("calibration")
+    d = _exact_keys(value, "drift_ppb", *keys)
+
+    calibration = None
+    if "calibration" in d:
+        c = _exact_keys(
+            d["calibration"],
+            "drift_ppb.calibration",
+            "reference",
+            "calibrated_utc",
+            "duration_s",
+            "sha256",
+        )
+
+        calibration = CalibrationRef(
+            c["reference"], c["calibrated_utc"], c["duration_s"], c["sha256"]
+        )
+
+    drift = Drift(d["bound"], d["basis"], d["note"], calibration)
+    if (drift.basis == "measured") != (calibration is not None):
+        raise ValueError("drift_ppb: only a measured drift names its calibration")
+
+    return drift
 
 
 def _exact_keys(value: object, name: str, *keys: str) -> dict[str, Any]:

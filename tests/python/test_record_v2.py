@@ -7,7 +7,7 @@ import json
 import pytest
 
 from embednotary import InvalidRecordError, Run, load_run
-from embednotary._uncertainty import Drift, Latency, Uncertainty
+from embednotary._uncertainty import Drift, Latency, Uncertainty, default_drift
 from embednotary.testing import FakeRun
 
 MHZ_24 = (1, 24_000_000)
@@ -38,10 +38,9 @@ def test_fake_run_terms_are_exact():
     assert u.latency == {}
 
 
-def test_steady_run_has_the_backend_default_drift():
+def test_steady_run_has_its_platforms_default_drift():
     with Run.create(1, probe_samples=0) as run:
-        assert run.uncertainty.drift.bound_ppb == 600_000
-        assert run.uncertainty.drift.basis == "backend_default"
+        assert run.uncertainty.drift == default_drift(run.backend)
 
 
 def test_fake_run_cannot_be_probed():

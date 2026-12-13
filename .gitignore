@@ -16,6 +16,8 @@ build-python/
 .hypothesis/
 .serena/
 
+*cal.json
+
 runs/
 
 dist/
