@@ -27,3 +27,8 @@ wheelhouse/
 .coverage*
 coverage-*.xml
 coverage-*.txt
+
+examples/esp-idf/build*/
+examples/esp-idf/sdkconfig/
+examples/esp-idf/sdkconfig.old
+examples/esp-idf/dependencies.lock

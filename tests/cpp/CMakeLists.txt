@@ -52,6 +52,8 @@ file(
     "${PROJECT_SOURCE_DIR}/include/embednotary/*.hpp"
 )
 
+list(FILTER embednotary_public_headers EXCLUDE REGEX "/backends/esp_idf\\.hpp$")
+
 set(header_check_sources "")
 foreach(header IN LISTS embednotary_public_headers)
     string(MAKE_C_IDENTIFIER "${header}" name)
