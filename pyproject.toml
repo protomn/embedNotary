@@ -39,6 +39,9 @@ testpaths = ["tests/python"]
 build = ["cp312-*", "cp313-*", "cp314-*", "cp315-*", "cp314t-*"]
 build-verbosity = 1
 test-requires = ["pytest>=8", "hypothesis>=6.100"]
+# Hypothesis has a rust core which means it doesn't build on some targets
+# Last pure python release is 6.155.7
+test-environment = { PIP_ONLY_BINARY = "hypothesis" }
 test-sources = ["tests/python"]
 test-command = "python -m pytest -q -p no:cacheprovider tests/python"
 
