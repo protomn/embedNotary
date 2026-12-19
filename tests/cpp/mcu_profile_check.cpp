@@ -10,6 +10,7 @@
 #include "embednotary/run_clock.hpp"
 #include "embednotary/status.hpp"
 #include "embednotary/time_source.hpp"
+#include "embednotary/transcript.hpp"
 
 namespace mcu_profile_check {
 struct RegisterSource {
@@ -25,8 +26,15 @@ static_assert(embednotary::TimeSource<RegisterSource>);
 
 /// statically allocated event storage
 inline std::array<embednotary::Event, 32> event_buffer{};
+
+struct DiscardSink {
+    void operator()(std::string_view) const noexcept {}
+};
 }  // namespace mcu_profile_check
 
 // compiles every number under the restricted flag
 template class embednotary::RunClock<mcu_profile_check::RegisterSource>;
 template class embednotary::Recorder<mcu_profile_check::RegisterSource, embednotary::NullLock>;
+template embednotary::Status embednotary::write_transcript(
+    const embednotary::Recorder<mcu_profile_check::RegisterSource, embednotary::NullLock>&,
+    const embednotary::Label&, const embednotary::Label&, mcu_profile_check::DiscardSink&);

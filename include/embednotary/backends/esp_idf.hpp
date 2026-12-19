@@ -4,8 +4,12 @@
 /// RISC-V: C2, C3, C5, C6, H2, P4). Needs ESP-IDF headers.
 //
 /// esp_timer counts microseconds since boot in a signed 64-bit int. One hardware
-/// timer serves everu core. Readings taken on either core compare directly.
-/// Safe to call from tasks and ISRs, not set or slew by anything.
+/// timer serves every core. Readings taken on either core compare directly.
+/// Safe to call from tasks and ISRs, not set or slewed by anything.
+
+/// WARNING: light sleep breaks the drift bound. On wake, ESP-IDF moves esp_timer
+/// forward by the sleep time measured on the RTC slow clock, which can be off by
+/// percent, not ppm. Keep power management and light sleep off during a run.
 
 #include <cstdint>
 #include <string_view>

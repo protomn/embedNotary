@@ -23,6 +23,7 @@ add_executable(
     test_run_clock.cpp
     test_label.cpp
     test_recorder.cpp
+    test_transcript.cpp
 )
 target_link_libraries(
     embednotary_tests
